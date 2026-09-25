@@ -1,36 +1,39 @@
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ShayanZanjaniha/kunitz-profile-hmm/blob/main/notebooks/Kunitz_Profile_HMM_Colab.ipynb)
+
 # Structure-Guided Profile HMM for the Kunitz/BPTI Domain
 
 **Individual Lab1 project · Graduate Bioinformatics · Author: Shayan Zanjaniha**
 
-A reproducible Google Colab workflow for building and evaluating a student profile hidden Markov model (HMM) for the Kunitz-type protease inhibitor domain **Pfam PF00014**, using experimentally determined structures and reviewed UniProtKB/Swiss-Prot sequences.
+A reproducible Google Colab workflow for building and evaluating a student profile hidden Markov model (HMM) for the Kunitz-type protease inhibitor domain **Pfam PF00014**, using experimentally determined structures and reviewed UniProtKB/Swiss-Prot sequences. The project follows the aims in the instructor-provided Laboratory of Bioinformatics I project brief.
 
-> This repository is an individual Laboratory of Bioinformatics I (Lab1) project. It is self-contained and independent of the author's group Lab2 project.
+> This repository contains an individual Lab1 project. It is self-contained and independent of the author's group Lab2 project.
 
 ## Project aims
 
-1. Discover and quality-check PF00014-annotated RCSB PDB polymer entities.
-2. Extract domain-only coordinate fragments; report coordinate coverage and reduce near-redundancy.
-3. Use US-align multiple-structure alignment (MSTA) as a structural quality check and MUSCLE to create the sequence alignment used to train HMMER.
+1. Discover and quality-check PF00014-annotated RCSB PDB polymer entities using the [RCSB Search and Data APIs](https://www.rcsb.org/docs/programmatic-access/web-apis-overview) and the [PF00014 domain record](https://www.ebi.ac.uk/interpro/entry/pfam/PF00014/).
+2. Extract domain-only coordinate fragments, report coordinate coverage, and reduce near-redundancy.
+3. Use [US-align](https://github.com/pylelab/USalign) multiple-structure alignment (MSTA) as a structural quality check and [MUSCLE](https://drive5.com/muscle/) to create the sequence alignment used to train [HMMER](http://hmmer.org/).
 4. Build a profile HMM, check training-set consistency, and evaluate ranking and thresholded calls on a curated, balanced Swiss-Prot benchmark.
-5. Search reviewed Swiss-Prot and compare model candidates with current PF00014 cross-references.
+5. Search reviewed Swiss-Prot and compare model candidates with current PF00014 cross-references using the [UniProt REST API](https://www.uniprot.org/help/api).
 
 The notebook distinguishes structural evidence from the sequence alignment used by HMMER. US-align output is not used as the HMMER training alignment.
 
 ## Run in Google Colab
 
-1. Download [`notebooks/Kunitz_Profile_HMM_Colab.ipynb`](notebooks/Kunitz_Profile_HMM_Colab.ipynb) from this repository.
-2. Open [Google Colab](https://colab.research.google.com/), choose **File → Upload notebook**, and select the downloaded notebook.
-3. Choose **Runtime → Run all**. The first cell installs system and Python dependencies; another cell compiles US-align. Allow internet access for live RCSB and UniProt retrieval.
-4. Review selection, coordinate-coverage, seed-set, alignment, validation, and annotation-comparison plots alongside their captions and interpretation.
-5. Download `Kunitz_Profile_HMM_results.zip` when prompted. Colab runtimes are temporary; copy the project directory to Google Drive if you need to keep intermediate files.
+Click the **Open in Colab** badge at the top of this README or notebook to open the notebook directly in Google Colab.
+
+1. Select **Runtime → Run all** and allow internet access for live RCSB PDB and UniProt retrieval.
+2. The first setup cells install the required Python and system tools; a later cell compiles US-align.
+3. Review the explanations and plots for structure selection, coordinate coverage, seed-set quality, alignment conservation, benchmark performance, and annotation comparison.
+4. Download `Kunitz_Profile_HMM_results.zip` when prompted. Colab runtimes are temporary; copy the project directory to Google Drive if you need to keep intermediate files.
 
 A complete run can take several minutes, depending on service response and the Colab runtime. Restarting with a clean runtime is recommended for a reproducibility check.
 
 ## Methods and validation
 
-The notebook records retrieval time, random seed, configurable filters, audit tables, and detected software versions. It queries the RCSB polymer-entity API and rechecks Pfam annotation and domain intervals, extracts coordinate-supported domain regions from mmCIF, applies a greedy sequence identity cutoff, and builds a MUSCLE sequence MSA in Stockholm format for `hmmbuild`.
+The notebook records retrieval time, random seed, configurable filters, audit tables, and detected software versions. It queries the RCSB polymer-entity API, rechecks Pfam annotation and domain intervals, extracts coordinate-supported domain regions from mmCIF, applies a greedy sequence identity cutoff, and builds a MUSCLE sequence MSA in Stockholm format for `hmmbuild`. The [RCSB API documentation](https://www.rcsb.org/docs/programmatic-access/web-apis-overview), [PF00014 domain record](https://www.ebi.ac.uk/interpro/entry/pfam/PF00014/), [MUSCLE](https://drive5.com/muscle/), [US-align](https://github.com/pylelab/USalign), and [HMMER](http://hmmer.org/) describe the databases and tools used in these stages.
 
-The independent benchmark uses manually reviewed Swiss-Prot records labeled by the PF00014 cross-reference. It removes available training accessions and samples an equal number of negatives from a bounded reviewed pool. ROC-AUC and average precision describe ranking on this balanced benchmark. An E-value operating threshold is selected by maximum Matthews correlation coefficient (MCC); the same benchmark is then used to report threshold metrics, so those metrics are exploratory and optimistically biased. Use a second untouched dataset for confirmatory evaluation.
+The independent benchmark uses manually reviewed Swiss-Prot records labeled by the PF00014 cross-reference. It removes available training accessions and samples an equal number of negatives from a bounded reviewed pool. [UniProt's REST API](https://www.uniprot.org/help/api) supplies the reviewed records and cross-references. ROC-AUC and average precision describe ranking on this balanced benchmark. An E-value operating threshold is selected by maximum Matthews correlation coefficient (MCC); the same benchmark is then used to report threshold metrics, so those metrics are exploratory and optimistically biased. Use a second untouched dataset for confirmatory evaluation.
 
 ## Interpretation and limitations
 
@@ -60,26 +63,10 @@ These generated data and figures are intentionally not checked into Git; regener
 ```text
 .
 ├── README.md
-├── CITATION.cff
-├── requirements.txt
-├── .gitignore
 └── notebooks/
     └── Kunitz_Profile_HMM_Colab.ipynb
 ```
 
-## Dependencies
+## Colab environment
 
-The Colab notebook installs Python dependencies and HMMER/MUSCLE, and compiles US-align from its public source. For a local Linux environment, install HMMER, MUSCLE, a C++ compiler, and the Python packages listed in [`requirements.txt`](requirements.txt). The notebook is designed and documented for Colab.
-
-## References
-
-- RCSB PDB Search and Data APIs: https://www.rcsb.org/docs/programmatic-access/web-apis-overview
-- UniProt REST API: https://www.uniprot.org/help/api
-- Pfam PF00014, Kunitz/BPTI domain: https://www.ebi.ac.uk/interpro/entry/pfam/PF00014/
-- HMMER: http://hmmer.org/
-- MUSCLE: https://drive5.com/muscle/
-- US-align: https://github.com/pylelab/USalign
-- Course brief: *Laboratory of Bioinformatics I, Module 2 — Project Description* (instructor-provided slides).
-
-Please cite the course materials, software, database resources, and the actual PDB/UniProt records and retrieval date used in your final report.
-
+The notebook installs its dependencies in the temporary Colab runtime: Python packages for sequence/structure handling and analysis, HMMER for profile construction and searches, MUSCLE for sequence alignment, and a C++ compiler plus Git for building US-align from its [public source repository](https://github.com/pylelab/USalign). No local setup file is needed for the intended Colab workflow.
