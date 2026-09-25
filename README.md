@@ -20,6 +20,10 @@ The notebook distinguishes structural evidence from the sequence alignment used 
 
 The full project paper is available in [Markdown](manuscript/Manuscript.md) for reading on GitHub and as a [Word document](manuscript/Manuscript.docx). The paper includes three original figures, result tables, methods, interpretation, and study limitations.
 
+## Presentation
+
+A 13-slide presentation for the individual project is available as a [PowerPoint deck](presentation/Kunitz_Profile_HMM_Project_Presentation.pptx). It summarizes the biological context, structure curation, HMM construction, benchmark results, full Swiss-Prot scan, interpretation, and limitations. The charts and confusion matrix are editable in PowerPoint; slide-by-slide speaker notes include explanations and sources.
+
 ## Run in Google Colab
 
 To load the notebook from GitHub in Colab, open Google Colab and choose **File → Open notebook → GitHub**. Search for `ShayanZanjaniha/kunitz-profile-hmm` and select `notebooks/Kunitz_Profile_HMM_Colab.ipynb`.
@@ -65,7 +69,7 @@ These generated data and figures are intentionally not checked into Git; regener
 ```text
 .
 ├── README.md
-├── manuscript/
+├── presentation/\n│   └── Kunitz_Profile_HMM_Project_Presentation.pptx\n├── manuscript/
 │   ├── Manuscript.md
 │   ├── Manuscript.docx
 │   └── figures/
