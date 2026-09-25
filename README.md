@@ -1,5 +1,3 @@
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ShayanZanjaniha/kunitz-profile-hmm/blob/main/notebooks/Kunitz_Profile_HMM_Colab.ipynb)
-
 # Structure-Guided Profile HMM for the Kunitz/BPTI Domain
 
 **Individual Lab1 project · Graduate Bioinformatics · Author: Shayan Zanjaniha**
@@ -20,7 +18,7 @@ The notebook distinguishes structural evidence from the sequence alignment used 
 
 ## Run in Google Colab
 
-Click the **Open in Colab** badge at the top of this README or notebook to open the notebook directly in Google Colab.
+Open [`notebooks/Kunitz_Profile_HMM_Colab.ipynb`](notebooks/Kunitz_Profile_HMM_Colab.ipynb) from this repository, then click the **Open in Colab** badge above the notebook preview.
 
 1. Select **Runtime → Run all** and allow internet access for live RCSB PDB and UniProt retrieval.
 2. The first setup cells install the required Python and system tools; a later cell compiles US-align.
