@@ -18,7 +18,7 @@ The notebook distinguishes structural evidence from the sequence alignment used 
 
 ## Run in Google Colab
 
-Open [`notebooks/Kunitz_Profile_HMM_Colab.ipynb`](notebooks/Kunitz_Profile_HMM_Colab.ipynb) from this repository, then click the **Open in Colab** badge above the notebook preview.
+To load the notebook from GitHub in Colab, open Google Colab and choose **File → Open notebook → GitHub**. Search for `ShayanZanjaniha/kunitz-profile-hmm` and select `notebooks/Kunitz_Profile_HMM_Colab.ipynb`.
 
 1. Select **Runtime → Run all** and allow internet access for live RCSB PDB and UniProt retrieval.
 2. The first setup cells install the required Python and system tools; a later cell compiles US-align.
