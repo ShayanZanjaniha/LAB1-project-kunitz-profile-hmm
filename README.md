@@ -16,6 +16,10 @@ A reproducible Google Colab workflow for building and evaluating a student profi
 
 The notebook distinguishes structural evidence from the sequence alignment used by HMMER. US-align output is not used as the HMMER training alignment.
 
+## Manuscript
+
+The full project paper is available in [Markdown](manuscript/Manuscript.md) for reading on GitHub and as a [Word document](manuscript/Manuscript.docx). The paper includes three original figures, result tables, methods, interpretation, and study limitations.
+
 ## Run in Google Colab
 
 To load the notebook from GitHub in Colab, open Google Colab and choose **File → Open notebook → GitHub**. Search for `ShayanZanjaniha/kunitz-profile-hmm` and select `notebooks/Kunitz_Profile_HMM_Colab.ipynb`.
