@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: "If you use this project, please cite it as an individual course project and cite the software and databases listed in README.md."
+title: "Structure-Guided Profile HMM for the Kunitz/BPTI Domain"
+authors:
+  - family-names: Zanjaniha
+    given-names: Shayan
+type: software
+
