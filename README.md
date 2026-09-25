@@ -65,6 +65,13 @@ These generated data and figures are intentionally not checked into Git; regener
 ```text
 .
 ├── README.md
+├── manuscript/
+│   ├── Manuscript.md
+│   ├── Manuscript.docx
+│   └── figures/
+│       ├── figure1_workflow.png
+│       ├── figure2_benchmark.png
+│       └── figure3_scan.png
 └── notebooks/
     └── Kunitz_Profile_HMM_Colab.ipynb
 ```
