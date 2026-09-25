@@ -13,7 +13,7 @@
 
 ## Introduction
 
-Kunitz-type protease inhibitor domains are compact, disulfide-rich protein modules found across diverse organisms and protein contexts. Their sequence diversity makes family recognition a useful test case for profile-based homology search. Pfam PF00014 provides an established domain family annotation that can guide retrieval of structure-associated examples and benchmark labels [1].
+Kunitz-type protease inhibitor domains are compact, disulfide-rich protein modules found across diverse organisms and protein contexts. Their sequence diversity makes family recognition a useful test case for profile-based homology search. Pfam PF00014 provides an established domain family annotation that can guide retrieval of structure-associated examples and benchmark labels [3,8].
 
 A profile hidden Markov model (profile HMM) represents residue and insertion/deletion patterns across an aligned family. Compared with a single consensus sequence, a profile can encode position-specific conservation and tolerated variation, making it useful for detecting remote sequence relationships [2,3]. Yet a model trained from a small, curated set must be evaluated carefully: training-set recognition alone is not independent evidence, and performance depends on how labels and thresholds are defined.
 
@@ -33,7 +33,7 @@ Extracted domain sequences were reduced by a greedy 90% sequence-identity filter
 
 ### Sequence alignment and HMM construction
 
-The final seed FASTA contained observed, structure-derived domain sequences. MUSCLE generated the multiple sequence alignment; the Stockholm-format alignment was supplied to HMMER `hmmbuild` to construct the profile [3,6]. Alignment width, gap fraction, and per-column residue occupancy were recorded. A training-consistency search then checked whether the resulting model detected each seed sequence. This check is descriptive and is not a held-out validation.
+The final seed FASTA contained observed, structure-derived domain sequences. MUSCLE generated the multiple sequence alignment; the Stockholm-format alignment was supplied to HMMER `hmmbuild` to construct the profile [1,6]. Alignment width, gap fraction, and per-column residue occupancy were recorded. A training-consistency search then checked whether the resulting model detected each seed sequence. This check is descriptive and is not a held-out validation.
 
 ### Swiss-Prot benchmark and threshold selection
 
