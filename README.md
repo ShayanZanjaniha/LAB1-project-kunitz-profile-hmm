@@ -1,85 +1,111 @@
 # Structure-Guided Profile HMM for the Kunitz/BPTI Domain
 
-**Individual Lab1 project · Graduate Bioinformatics · Author: Shayan Zanjaniha**
+**Lab1 individual bioinformatics project · PF00014 · Google Colab**
 
-A reproducible Google Colab workflow for building and evaluating a student profile hidden Markov model (HMM) for the Kunitz-type protease inhibitor domain **Pfam PF00014**, using experimentally determined structures and reviewed UniProtKB/Swiss-Prot sequences. The project follows the aims in the instructor-provided Laboratory of Bioinformatics I project brief.
+This project builds and evaluates a profile HMM for the Kunitz/BPTI protease-inhibitor domain. Structure-derived Kunitz fragments form the seed alignment; independent UniProt domain features and Pfam PF00014 matches define concordant benchmark labels. Only concordant proteins are used for model selection and testing. The 18 UniProt/Pfam disagreements are held aside for review after the full Swiss-Prot scan.
 
-> This repository contains an individual Lab1 project. It is self-contained and independent of the author's group Lab2 project.
+[Open the active, revised Google Colab notebook](https://colab.research.google.com/drive/1J4E7ho8eZyBjCe3RinwwXT7618f8jlU6).
 
-## Project aims
+## Workflow
 
-1. Discover and quality-check PF00014-annotated RCSB PDB polymer entities using the [RCSB Search and Data APIs](https://www.rcsb.org/docs/programmatic-access/web-apis-overview) and the [PF00014 domain record](https://www.ebi.ac.uk/interpro/entry/pfam/PF00014/).
-2. Extract domain-only coordinate fragments, report coordinate coverage, and reduce near-redundancy.
-3. Use [US-align](https://github.com/pylelab/USalign) multiple-structure alignment (MSTA) as a structural quality check and [MUSCLE](https://drive5.com/muscle/) to create the sequence alignment used to train [HMMER](http://hmmer.org/).
-4. Build a profile HMM, check training-set consistency, and evaluate ranking and thresholded calls on a curated, balanced Swiss-Prot benchmark.
-5. Search reviewed Swiss-Prot and compare model candidates with current PF00014 cross-references using the [UniProt REST API](https://www.uniprot.org/help/api).
+~~~mermaid
+flowchart LR
+  RCSB[RCSB PDB PF00014 structures] --> QC[Verify intervals and curate coordinates]
+  IP[InterPro Pfam PF00014] --> Labels[Compare independent labels]
+  UP[UniProt reviewed sequences and domain features] --> Labels
+  QC --> Seeds[US-align MSTA and nonredundant seeds]
+  Seeds --> Models[Train five seeded HMMER profiles]
+  Labels --> Split[Concordant positive and negative benchmark]
+  Split --> Models
+  Models --> Val[Select seed and E-value on validation]
+  Val --> Test[Evaluate once on untouched test set]
+  Val --> Scan[Scan full reviewed Swiss-Prot]
+  Scan --> Review[Summarize proteins, domain copies, errors, and 18 discordants]
+  Test --> Outputs[Figures, audit tables, HMMs, and Drive ZIP]
+  Review --> Outputs
+~~~
 
-The notebook distinguishes structural evidence from the sequence alignment used by HMMER. US-align output is not used as the HMMER training alignment.
+UniProt and InterPro/Pfam are downloaded independently and compared by accession. The benchmark retains both-positive and both-negative accessions; UniProt-only and Pfam-only positives do not enter training, validation, or test.
 
-## Manuscript
+## Results at a glance
 
-The full project paper is available in [Markdown](manuscript/Manuscript.md) for reading on GitHub and as a [Word document](manuscript/Manuscript.docx). The paper includes three original figures, result tables, methods, interpretation, and study limitations.
+| Stage | Result |
+| --- | ---: |
+| Reviewed Swiss-Prot proteins | 576,073 |
+| Both UniProt and Pfam positive | 387 |
+| Both UniProt and Pfam negative | 575,668 |
+| UniProt-only / Pfam-only positives | 8 / 10 |
+| PDB curation | 205 entities → 206 verified intervals → 327 extracted fragments → 324 QC-retained fragments → 39 nonredundant seeds |
+| Selected seed and threshold | Seed 101 · E-value 6e-05 |
+| Validation (n=470) | ROC-AUC 0.9979 · AP 0.9979 · MCC 0.9958 |
+| Held-out test (n=202) | ROC-AUC 1.0000 · AP 1.0000 · MCC 0.9901 |
+| Test confusion counts | TP 100 · FP 0 · TN 101 · FN 1 |
+| Full Swiss-Prot HMM scan | 393 positive proteins · 476 predicted Kunitz domains |
+| Full-scan review | 4 concordant-positive misses · 0 concordant-negative calls · all 18 discordants reviewed |
 
-## Presentation
+The validation set is used to choose the seed and threshold, so its score is not a final unbiased estimate. The held-out test set is evaluated once at the locked threshold. The 393/476 full-scan counts are model calls, not confirmed annotations; HMMER domain copies and discordant accessions should be reviewed biologically.
 
-A 13-slide presentation for the individual project is available as a [PowerPoint deck](presentation/Kunitz_Profile_HMM_Project_Presentation.pptx). It summarizes the biological context, structure curation, HMM construction, benchmark results, full Swiss-Prot scan, interpretation, and limitations. The charts and confusion matrix are editable in PowerPoint; slide-by-slide speaker notes include explanations and sources.
+## Current figures
+
+Figures are generated by the active Colab notebook and included in the Drive ZIP. The latest sequence logo and evaluation plots can be opened at their notebook cells:
+
+- [Sequence logo and taxonomy figures](https://colab.research.google.com/drive/1J4E7ho8eZyBjCe3RinwwXT7618f8jlU6#scrollTo=E4un-yR82BNi)
+- [Validation/test ROC, precision–recall, and confusion matrices](https://colab.research.google.com/drive/1J4E7ho8eZyBjCe3RinwwXT7618f8jlU6#scrollTo=P1brDtsJ2BNf)
+- [PyMOL 3TGI complex and structural seed superposition](https://colab.research.google.com/drive/1J4E7ho8eZyBjCe3RinwwXT7618f8jlU6#scrollTo=BwsLcTqlN1sU)
+- [Test and discordant-protein bit-score distribution](https://colab.research.google.com/drive/1J4E7ho8eZyBjCe3RinwwXT7618f8jlU6#scrollTo=vZ-0nREE2BNh)
+
+The current run produces nine figures, including the PDB screening funnel, structural superposition, sequence logo, validation/test curves, seed/threshold sensitivity, taxonomy/domain architecture, and test/discordant score distribution. Plots are saved at 300 dpi; the logo and structural rendering use higher resolution where configured. They are generated in Colab rather than committed as additional repository assets.
+
+## Reproducible settings
+
+| Setting | Value |
+| --- | --- |
+| PFAM family | PF00014 |
+| Domain length | 35–90 amino acids |
+| Maximum reported resolution | 3.5 Å; missing numeric resolution is allowed and reported |
+| Minimum coordinate coverage | 60% |
+| Redundancy filter | 90% sequence identity; at least 80% coverage of the shorter domain |
+| Model seeds | 13, 37, 73, 101, 2026 |
+| Split seed | 314159 |
+| HMM training subset | 80% of the 39 nonredundant structural seeds |
+| Selected operating threshold | E-value 6e-05, selected by validation MCC |
+
+The structural set is annotation-informed because PF00014 is used to find the PDB candidates. The 18 discordant annotations are kept out of model selection and benchmark scoring, then reported separately after the full scan.
 
 ## Run in Google Colab
 
-To load the notebook from GitHub in Colab, open Google Colab and choose **File → Open notebook → GitHub**. Search for `ShayanZanjaniha/kunitz-profile-hmm` and select `notebooks/Kunitz_Profile_HMM_Colab.ipynb`.
+1. Open the [active revised Colab notebook](https://colab.research.google.com/drive/1J4E7ho8eZyBjCe3RinwwXT7618f8jlU6) and run the cells in order (or choose **Runtime → Run all**).
+2. The setup cell checks for Biopython, Logomaker, HMMER, BLAST+, and PyMOL; it installs missing packages and compiles US-align when needed. Internet access is required for UniProt, InterPro, and RCSB retrieval.
+3. By default, the notebook uses `/content` as its working area, restores cached input data from Drive when available, and writes `Kunitz_Profile_HMM_results.zip` to `MyDrive`.
+4. Set `USE_DRIVE_DATA_CACHE = False` to retrieve a fresh database snapshot. Set `SAVE_RESULTS_TO_DRIVE = False` to skip Drive caching and the persistent ZIP copy.
 
-1. Select **Runtime → Run all** and allow internet access for live RCSB PDB and UniProt retrieval.
-2. The first setup cells install the required Python and system tools; a later cell compiles US-align.
-3. Review the explanations and plots for structure selection, coordinate coverage, seed-set quality, alignment conservation, benchmark performance, and annotation comparison.
-4. Download `Kunitz_Profile_HMM_results.zip` when prompted. Colab runtimes are temporary; copy the project directory to Google Drive if you need to keep intermediate files.
-
-A complete run can take several minutes, depending on service response and the Colab runtime. Restarting with a clean runtime is recommended for a reproducibility check.
-
-## Methods and validation
-
-The notebook records retrieval time, random seed, configurable filters, audit tables, and detected software versions. It queries the RCSB polymer-entity API, rechecks Pfam annotation and domain intervals, extracts coordinate-supported domain regions from mmCIF, applies a greedy sequence identity cutoff, and builds a MUSCLE sequence MSA in Stockholm format for `hmmbuild`. The [RCSB API documentation](https://www.rcsb.org/docs/programmatic-access/web-apis-overview), [PF00014 domain record](https://www.ebi.ac.uk/interpro/entry/pfam/PF00014/), [MUSCLE](https://drive5.com/muscle/), [US-align](https://github.com/pylelab/USalign), and [HMMER](http://hmmer.org/) describe the databases and tools used in these stages.
-
-The independent benchmark uses manually reviewed Swiss-Prot records labeled by the PF00014 cross-reference. It removes available training accessions and samples an equal number of negatives from a bounded reviewed pool. [UniProt's REST API](https://www.uniprot.org/help/api) supplies the reviewed records and cross-references. ROC-AUC and average precision describe ranking on this balanced benchmark. An E-value operating threshold is selected by maximum Matthews correlation coefficient (MCC); the same benchmark is then used to report threshold metrics, so those metrics are exploratory and optimistically biased. Use a second untouched dataset for confirmatory evaluation.
-
-## Interpretation and limitations
-
-- RCSB/Pfam annotations guide structure discovery and interval selection; the structural training set is annotation-informed.
-- Coordinate coverage can be incomplete because residues may be unresolved or absent from a construct. Inspect the exported coverage table and low-coverage fragments.
-- Greedy identity filtering is order-dependent and is not phylogenetic clustering.
-- UniProt annotations may be incomplete or lag database updates. Predicted-only matches are manual-review candidates, not confirmed novel annotations.
-- Balanced-sample precision and average precision do not estimate precision across all Swiss-Prot proteins, where domain prevalence differs.
-- The model reports per-protein best hits; domain coordinates or repeated Kunitz copies require a domain-level HMMER output such as `--domtblout`.
-- Re-run data retrieval to refresh results; database content and software versions may change.
-- This academic model is not a clinical or diagnostic tool.
-
-## Outputs
-
-The notebook creates `/content/kunitz_hmm_project/` and a ZIP archive containing:
-
-- `models/kunitz_student.hmm` — the HMMER profile.
-- `alignments/` — seed FASTA, MUSCLE alignment, Stockholm HMM input, and benchmark FASTA.
-- `domains/` — extracted structure fragments.
-- `results/` — candidate records, selection and redundancy audits, validation scores/metrics, error tables, software versions, and a JSON summary.
-- `figures/` — structure selection, coordinate coverage, seed QC, alignment conservation, validation curves, threshold/confusion matrix, and Swiss-Prot comparison.
-
-These generated data and figures are intentionally not checked into Git; regenerate them from the notebook to preserve provenance and avoid committing large database downloads.
+The final ZIP contains the source snapshots, audit tables, validation/test scores, error and discordant-case tables, alignments, seed HMMs, figures, and generated project report. Colab's `/content` storage is temporary; the Drive ZIP preserves the run outputs.
 
 ## Repository layout
 
-```text
+~~~text
 .
 ├── README.md
-├── presentation/\n│   └── Kunitz_Profile_HMM_Project_Presentation.pptx\n├── manuscript/
-│   ├── Manuscript.md
+├── manuscript/
 │   ├── Manuscript.docx
+│   ├── Manuscript.md
 │   └── figures/
 │       ├── figure1_workflow.png
 │       ├── figure2_benchmark.png
 │       └── figure3_scan.png
 └── notebooks/
     └── Kunitz_Profile_HMM_Colab.ipynb
-```
+~~~
 
-## Colab environment
+The active revised analysis is linked above. The separate notebook and manuscript files currently present in the repository were not changed as part of this README/Colab update.
 
-The notebook installs its dependencies in the temporary Colab runtime: Python packages for sequence/structure handling and analysis, HMMER for profile construction and searches, MUSCLE for sequence alignment, and a C++ compiler plus Git for building US-align from its [public source repository](https://github.com/pylelab/USalign). No local setup file is needed for the intended Colab workflow.
+## Data and software
+
+- [UniProt REST API](https://www.uniprot.org/help/api) — reviewed Swiss-Prot sequences and UniProt domain features
+- [InterPro Pfam PF00014](https://www.ebi.ac.uk/interpro/entry/pfam/PF00014/) — independent family matches
+- [RCSB PDB](https://www.rcsb.org/) — polymer entities, metadata, and mmCIF coordinates
+- [HMMER](http://hmmer.org/) — profile construction and sequence/domain searches
+- [US-align](https://github.com/pylelab/USalign) — structural multiple alignment and PyMOL figure inputs
+- [Biopython](https://biopython.org/), [Logomaker](https://logomaker.readthedocs.io/), [BLAST+](https://blast.ncbi.nlm.nih.gov/Blast.cgi) — sequence/structure handling, logo generation, and the course BLAST exercise
+
+The BLAST comparison uses nine human reference accessions (17 PF00014 domains) and a nonhuman test subset of 195 proteins. BLASTP achieved MCC 1.000 on that curated test subset; the result is exploratory and should not be generalized beyond it. The model is an academic sequence-analysis exercise, not a clinical annotation system.
