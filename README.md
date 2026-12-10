@@ -2,6 +2,8 @@
 
 *Laboratory 1 · Computational protein analysis*
 
+[Open the notebook in Google Colab](https://colab.research.google.com/drive/1J4E7ho8eZyBjCe3RinwwXT7618f8jlU6)
+
 ## Abstract
 
 **Motivation.** A Kunitz domain can form most of a small inhibitor or occupy a short region of a much larger protein. We asked whether a profile hidden Markov model (HMM) trained on structurally aligned domains could detect the family in full-length proteins.
@@ -33,7 +35,7 @@ Figure numbers follow the notebook. The figure markers identify where each image
 
 A **domain** is a region of a protein that can form a recognizable structural unit. The same domain can occur in different proteins or several times in one protein. A search that compares only the overall lengths or sequences of the proteins can miss what those local regions have in common.
 
-The Kunitz/BPTI family includes small, disulfide-rich domains. In bovine pancreatic trypsin inhibitor (BPTI), the reactive loop presents Lys15 to trypsin. The surrounding scaffold constrains the loop in three dimensions. This makes the family a useful test of whether structural alignment can identify corresponding positions even when amino-acid sequences differ. The reference structure is the rat trypsin–bovine BPTI complex [PDB 3TGI](https://www.rcsb.org/structure/3TGI).
+The Kunitz/BPTI family includes small, disulfide-rich domains. In bovine pancreatic trypsin inhibitor (BPTI), the reactive loop presents Lys15 to trypsin. The surrounding scaffold constrains the loop in three dimensions. This makes the family a useful test of whether structural alignment can identify corresponding positions even when amino-acid sequences differ. The reference structure is the rat trypsin–bovine BPTI complex PDB 3TGI.
 
 > **[Insert Figure 6 here]** · How BPTI contacts trypsin
 
@@ -53,9 +55,9 @@ The source snapshot is dated **8 December 2026, 13:35:56 UTC**. All protein-leve
 
 | Source | What the notebook retrieved | Why it was needed |
 |---|---|---|
-| [UniProtKB/Swiss-Prot](https://www.uniprot.org/help/api) | Reviewed FASTA, domain features and taxonomy | Define the search universe, extract Kunitz/BPTI annotations and obtain denominators by phylum |
-| [Pfam PF00014 through InterPro](https://www.ebi.ac.uk/interpro/entry/pfam/PF00014/) | Reviewed protein matches and their sequence coordinates | Cross-check the UniProt labels and extract reference domains |
-| [RCSB Protein Data Bank](https://www.rcsb.org/) | PF00014 polymer entities, chain mappings, methods, resolution and macromolecular coordinates | Build the structural alignment and inspect the fold |
+| UniProtKB/Swiss-Prot | Reviewed FASTA, domain features and taxonomy | Define the search universe, extract Kunitz/BPTI annotations and obtain denominators by phylum |
+| Pfam PF00014 through InterPro | Reviewed protein matches and their sequence coordinates | Cross-check the UniProt labels and extract reference domains |
+| RCSB Protein Data Bank | PF00014 polymer entities, chain mappings, methods, resolution and macromolecular coordinates | Build the structural alignment and inspect the fold |
 
 ### 2.1 Assign one label per protein
 
@@ -145,7 +147,7 @@ We retained **39 of 324 fragments (12.0%)** while preserving 17 of the 18 mapped
 
 The histograms use the same five-percentage-point bins. Each distribution uses its own number of unique sequence pairs as the denominator. The bright block of high identities in the original heatmap largely disappears after selection. The dashed line marks the 90% identity criterion.
 
-**Interpretation.** The median identity in the structural alignment fell from 46.15% to 39.22%. No retained pair passed both redundancy criteria. This demonstrates a change in representation. Its effect on prediction would require a controlled comparison with an unfiltered model. [Figure S1](#figure-s1) explains why a few high local identities remain.
+**Interpretation.** The median identity in the structural alignment fell from 46.15% to 39.22%. No retained pair passed both redundancy criteria. This demonstrates a change in representation. Its effect on prediction would require a controlled comparison with an unfiltered model. Figure S1 explains why a few high local identities remain.
 
 ### 3.3 Check whether the fold survives sequence variation
 
@@ -244,7 +246,7 @@ For tied maxima within a model, we chose the smallest cutoff. Across models, we 
 
 Each curve follows one profile as the cutoff becomes more permissive. A step occurs when a newly admitted protein changes the confusion matrix. The highlighted point marks the first cutoff achieving the best validation MCC for seed 200.
 
-**Interpretation.** Several thresholds can give the same decisions between adjacent observed E-values. We used the observed values for optimization and a 300-point logarithmic grid only for plotting. The error counts in [Figure S4](#figure-s4) explain the shape of the curves.
+**Interpretation.** Several thresholds can give the same decisions between adjacent observed E-values. We used the observed values for optimization and a 300-point logarithmic grid only for plotting. The error counts in Figure S4 explain the shape of the curves.
 
 ### 4.4 Inspect what the selected model learned
 
@@ -256,7 +258,7 @@ We read the fitted profile directly with PyHMMER. Unlike the logo of all 39 repr
 
 Panel A shows the profile logo. Panel B reports residue probabilities and panel C shows enrichment relative to the background. Panel D displays the probabilities of moving between states. Gray terminal cells mark unavailable transitions. Panel E compares uncertainty at each position with its information relative to background.
 
-**Interpretation.** A common amino acid can have high probability without being unusually enriched. Reading panels B and C together identifies residues that are especially characteristic of a position. Positions concentrated on a few unusual residues tend to have low uncertainty and high information. The mean information was 1.046 bits per match state. [Figure S3](#figure-s3) compares all five profiles.
+**Interpretation.** A common amino acid can have high probability without being unusually enriched. Reading panels B and C together identifies residues that are especially characteristic of a position. Positions concentrated on a few unusual residues tend to have low uncertainty and high information. The mean information was 1.046 bits per match state. Figure S3 compares all five profiles.
 
 <details>
 <summary>How to read the information scores</summary>
@@ -352,7 +354,7 @@ We searched **576,073 sequences containing 209,202,719 residues**. HMMER produce
 
 **Where the 394 calls came from.** The profile recovered 384 of the 387 concordant positives and ten of the 18 disputed proteins. It called none of the 575,668 concordant negatives positive. Similar totals across methods can conceal disagreements about individual proteins, copies and boundaries.
 
-**Why 475 exceeds 394.** We found one accepted interval in 344 proteins and at least two in 49 proteins. One more protein passed the sequence threshold without any region passing the separate domain threshold. A sequence can accumulate evidence across several weak regions. This accounts for all 394 proteins. [Figure S2](#figure-s2) reconciles every copy count, and [Figure S5](#figure-s5) shows the two largest repeat architectures.
+**Why 475 exceeds 394.** We found one accepted interval in 344 proteins and at least two in 49 proteins. One more protein passed the sequence threshold without any region passing the separate domain threshold. A sequence can accumulate evidence across several weak regions. This accounts for all 394 proteins. Figure S2 reconciles every copy count, and Figure S5 shows the two largest repeat architectures.
 
 ### 6.2 Examine misses and disputed annotations
 
@@ -560,11 +562,11 @@ The tracks compare HMM predictions, Pfam intervals and UniProt features along on
 
 ## References
 
-1. RCSB Protein Data Bank. [Structure 3TGI, wild-type rat anionic trypsin complexed with bovine pancreatic trypsin inhibitor](https://www.rcsb.org/structure/3TGI).
-2. UniProt Consortium. [UniProt REST API](https://www.uniprot.org/help/api) and [sequence annotation](https://www.uniprot.org/help/sequence_annotation). Source of reviewed proteins, domain features and taxonomy.
-3. Paysan-Lafosse T et al. (2025). [The Pfam protein families database: embracing AI/ML](https://doi.org/10.1093/nar/gkae997). *Nucleic Acids Research* 53, D523–D534. See the [PF00014 family entry](https://www.ebi.ac.uk/interpro/entry/pfam/PF00014/).
-4. Zhang C, Shine M, Pyle AM, Zhang Y (2022). [US-align: universal structure alignments of proteins, nucleic acids and macromolecular complexes](https://doi.org/10.1038/s41592-022-01585-1). *Nature Methods* 19, 1109–1115.
-5. Eddy SR (2011). [Accelerated profile HMM searches](https://doi.org/10.1371/journal.pcbi.1002195). *PLoS Computational Biology* 7, e1002195. See the [HMMER user guide](https://eddylab.org/software/hmmer/CURRENT/Userguide.pdf).
+1. RCSB Protein Data Bank. Structure 3TGI, wild-type rat anionic trypsin complexed with bovine pancreatic trypsin inhibitor.
+2. UniProt Consortium. UniProt REST API and sequence annotation. Source of reviewed proteins, domain features and taxonomy.
+3. Paysan-Lafosse T et al. (2025). The Pfam protein families database: embracing AI/ML. *Nucleic Acids Research* 53, D523–D534. See the PF00014 family entry.
+4. Zhang C, Shine M, Pyle AM, Zhang Y (2022). US-align: universal structure alignments of proteins, nucleic acids and macromolecular complexes. *Nature Methods* 19, 1109–1115.
+5. Eddy SR (2011). Accelerated profile HMM searches. *PLoS Computational Biology* 7, e1002195. See the HMMER user guide.
 6. Laboratory 1 course brief, `7-ProjectIntro.pdf`. Slides 14–20 describe the structure-guided profile HMM workflow and slides 21–24 cover scientific reporting.
 
 ---
@@ -672,7 +674,7 @@ The remainder step constructs a temporary FASTA after checking 756 unique exclus
 
 The human intervals and part of the reference labeling both come from PF00014. Alternative annotations or experimental evidence would help assess the five calls unique to BLASTP.
 
-**Method reference.** Camacho C et al. (2009). [BLAST+: architecture and applications](https://doi.org/10.1186/1471-2105-10-421). *BMC Bioinformatics* 10, 421. See the [NCBI BLAST+ manual](https://www.ncbi.nlm.nih.gov/books/NBK279690/).
+**Method reference.** Camacho C et al. (2009). BLAST+: architecture and applications. *BMC Bioinformatics* 10, 421. See the NCBI BLAST+ manual.
 
 </details>
 
