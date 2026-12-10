@@ -37,6 +37,9 @@ A **domain** is a region of a protein that can form a recognizable structural un
 
 The Kunitz/BPTI family includes small, disulfide-rich domains. In bovine pancreatic trypsin inhibitor (BPTI), the reactive loop presents Lys15 to trypsin. The surrounding scaffold constrains the loop in three dimensions. This makes the family a useful test of whether structural alignment can identify corresponding positions even when amino-acid sequences differ. The reference structure is the rat trypsin–bovine BPTI complex PDB 3TGI.
 
+<img width="3976" height="1590" alt="figure6_3tgi_trypsin_bpti_complex" src="https://github.com/user-attachments/assets/15ff9fea-7360-4c6d-b753-3e000c94dbe7" />
+
+
 > **[Insert Figure 6 here]** · How BPTI contacts trypsin
 
 <!-- Figure 6 | figure6_3tgi_trypsin_bpti_complex.png | Notebook cell 44 (zero-based) -->
