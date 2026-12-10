@@ -6,9 +6,9 @@
 
 **Motivation.** A Kunitz domain can form most of a small inhibitor or occupy a short region of a much larger protein. We asked whether a profile hidden Markov model (HMM) trained on structurally aligned domains could detect the family in full-length proteins.
 
-**Results.** We reduced 324 experimental fragments to 39 representatives and compared five models. The selected profile detected **100 of 101 positive test proteins** and rejected **all 101 negatives**. In Swiss-Prot, it identified **394 proteins** containing **475 accepted domain intervals** in total. On 195 shared nonhuman test proteins, a human-reference BLASTP search recovered one additional positive.
+**Results.** We reduced 324 experimental fragments to 39 representatives and compared five models. The selected profile detected **100 of 101 positive test proteins** and rejected **all 101 negatives**. In Swiss-Prot, it identified **394 proteins** containing **475 accepted domain intervals** in total.
 
-**Implementation.** The accompanying Google Colab notebook uses US-align, HMMER and BLAST+. The analyses below refer to the saved run of 8 December 2026.
+**Implementation.** The accompanying Google Colab notebook uses US-align for structural alignment and HMMER for profile construction and search. The analyses below refer to the saved run of 8 December 2026.
 
 ## Report guide
 
@@ -20,11 +20,10 @@
 | [4. Model selection](#4-model-selection) | Which model and cutoff should we use? | Seed 200, sequence E ≤ 9.7 × 10⁻⁵ |
 | [5. Held-out test](#5-held-out-test) | How well did the fixed rule work? | 201 correct decisions among 202 proteins |
 | [6. Swiss-Prot scan](#6-swiss-prot-scan) | How many proteins and domain copies did we find? | 394 proteins, 475 intervals |
-| [7. BLASTP comparison](#7-blastp-comparison) | How much can human domains alone detect? | 195/195 correct on the shared test, 15 candidates in the remainder |
-| [8. Discussion](#8-discussion) | What conclusions follow from the evidence? | Scope, limitations and next tests |
-| [9. Reproducibility](#9-reproducibility) | How can the analysis be checked? | Notebook steps and 38 consistency checks |
+| [7. Discussion](#7-discussion) | What conclusions follow from the evidence? | Scope, limitations and next tests |
+| [8. Reproducibility](#8-reproducibility) | How can the analysis be checked? | Notebook steps and 38 consistency checks |
 
-[Supplementary figures](#supplementary-figures) · [References](#references)
+[Supplementary figures](#supplementary-figures) · [References](#references) · [Separate exercise on slide 26](#separate-exercise-comparing-blastp-and-the-profile-hmm)
 
 Figure numbers follow the notebook. The figure markers identify where each image belongs. The main results can be read directly from the tables and text.
 
@@ -44,7 +43,7 @@ The overview shows trypsin chain E in gray and inhibitor chain I in orange. The 
 
 **Interpretation.** The bridges stabilize the scaffold that presents the reactive loop to the enzyme. We therefore looked for positions conserved across the fold, while allowing the loop sequence to vary. Finding this fold alone cannot establish the substrate specificity or inhibitory activity of a new protein.
 
-We separated **detection** from **localization**. Detection asks whether the protein contains evidence for the family. Localization asks where each convincing match begins and ends. For example, the protein `Q868Z9` contributes one positive protein and twelve accepted intervals. We also compared the profile with pairwise similarity to human domains using BLASTP.
+We separated **detection** from **localization**. Detection asks whether the protein contains evidence for the family. Localization asks where each convincing match begins and ends. For example, the protein `Q868Z9` contributes one positive protein and twelve accepted intervals.
 
 ## 2. Reference labels
 
@@ -322,7 +321,7 @@ The test had equal numbers of positives and negatives by design. Database-wide p
 
 An accession identifies a protein record. Different records can still contain very similar domains. We therefore checked both record overlap and similarity between the actual domain sequences.
 
-No accession was shared between validation and test, between the benchmark and PDB-linked training records, or between the benchmark and the human BLASTP reference. We then compared each positive protein’s PF00014 intervals with the 31 domains used by seed 200.
+No accession was shared between validation and test or between the benchmark and PDB-linked training records. We then compared each positive protein’s PF00014 intervals with the 31 domains used by seed 200.
 
 | Positive proteins | Examined | Exact domain match to training | ≥90% identity and ≥80% coverage to training | Median nearest identity |
 |---|---:|---:|---:|---:|
@@ -410,86 +409,7 @@ The left panel counts unique positive proteins. The right panel uses the same ph
 
 **Interpretation.** Cnidaria has the highest rate because 57 of 706 entries are positive, about 8.07%. Chordata has more positive proteins but only 223 of 87,350 entries, about 0.26%. These rates describe the composition of this Swiss-Prot snapshot. Uneven sampling and annotation effort limit conclusions about prevalence in nature.
 
-## 7. BLASTP comparison
-
-**Goal.** The exercise on slide 26 asks how well a collection of human Kunitz domains can recognize the family in other proteins. BLASTP finds local similarity to an individual reference sequence. The HMM combines evidence from the residue preferences and gap patterns of an entire alignment.
-
-We used three groups because the exercise contains three different questions.
-
-| Group | Size | Question it answers |
-|---|---:|---|
-| Shared nonhuman test | 195 | Which method classified the same unseen proteins correctly? |
-| Complete balanced panel | 738 | How many of all eligible nonhuman positives did BLASTP recover alongside an equal number of negatives? |
-| Swiss-Prot remainder | 575,317 | Which other proteins passed the fixed BLASTP threshold? |
-
-### 7.1 Construct and freeze the human reference
-
-Of the 387 concordant positives, 18 were human (taxonomy ID 9606) and 369 were nonhuman. We excluded all benchmark accessions from the reference to prevent a query from matching itself. We extracted the PF00014 intervals from the remaining human records, checked their boundaries and retained domains of 35–90 residues. The database contained **17 domains from 9 human proteins**. We verified its sequences against the reference FASTA with `blastdbcmd`.
-
-We used full-length proteins as queries and kept the same small human-domain database as the target. This isolates the local family signal from unrelated regions of the human reference proteins and keeps the target database constant across the BLASTP searches.
-
-We retained one target per query with `-max_target_seqs 1`, allowed reporting up to E = 1,000 and selected the smallest reported E-value, breaking ties by higher bit score. A query with no alignment received a negative call. After excluding human queries, 650 benchmark proteins remained. We selected **BLASTP E ≤ 1.3 × 10⁻⁵** by maximizing MCC on the 455 nonhuman validation proteins and kept it fixed thereafter.
-
-### 7.2 Compare the methods on the same 195 test proteins
-
-We restricted the existing HMM test predictions to the 98 positive and 97 negative nonhuman accessions. We compared them with BLASTP predictions for exactly those records. Each method retained its own validation-selected threshold because the scoring systems and search spaces differ.
-
-| Measure | Profile HMM | Human-reference BLASTP |
-|---|---:|---:|
-| Sequence E-value cutoff | 9.7 × 10⁻⁵ | 1.3 × 10⁻⁵ |
-| True positives / false negatives | 97 / 1 | 98 / 0 |
-| True negatives / false positives | 97 / 0 | 97 / 0 |
-| Sensitivity | 0.9898 | 1.0000 |
-| Specificity | 1.0000 | 1.0000 |
-| Precision | 1.0000 | 1.0000 |
-| F1 | 0.9949 | 1.0000 |
-| MCC | 0.9898 | 1.0000 |
-| ROC-AUC | 1.0000 | 1.0000 |
-| Average precision | 1.0000 | 1.0000 |
-
-**The difference was one protein.** BLASTP correctly classified the positive that fell just above the HMM threshold. Both methods ranked every positive above every negative. The difference at the chosen operating points is too small to establish which method will perform better on distant homologs or another release.
-
-### 7.3 Complete the balanced panel required by slide 26
-
-The exercise includes all 369 nonhuman concordant positives. We replayed the original random shuffle, confirmed that the first 336 negatives matched the original benchmark and took the next 33 eligible negatives. This produced 369 negatives without changing the earlier split or thresholds.
-
-We reused the 650 existing BLASTP scores and searched the remaining 88 proteins against the same reference. This avoided repeating identical searches and kept every decision traceable to the original calibration.
-
-| Reference class | BLASTP positive | BLASTP negative | Total |
-|---|---:|---:|---:|
-| Nonhuman concordant positive | 368 | 1 | 369 |
-| Random concordant negative | 0 | 369 | 369 |
-| **Total** | **368** | **370** | **738** |
-
-BLASTP detected 368/369 positives (99.73%) and rejected all 369 sampled negatives. This larger panel includes calibration records, so its result describes overall coverage. The 195-protein subset above provides the independent comparison. A miss outside that subset explains why the two results differ.
-
-### 7.4 Screen the remainder of Swiss-Prot
-
-We removed the 18 human positives, the 369 nonhuman positives and the 369 sampled negatives. The 18 disagreements between annotation sources remained available for review. We checked that all exclusions were unique and that no reference or panel accession remained among the queries.
-
-**576,073 − 18 − 369 − 369 = 575,317 queries**
-
-| Outcome | Proteins | Decision |
-|---|---:|---|
-| Reported alignment at or below the frozen cutoff | 15 | Candidate for review |
-| Reported alignment above the cutoff | 558,468 | Negative |
-| No reported alignment | 16,834 | Negative |
-| **Total** | **575,317** | **One decision per query** |
-
-The reporting ceiling admitted alignments for 558,483 queries. Only 15 passed the much stricter classification threshold. Counting all reported alignments would therefore give a misleading estimate of family membership.
-
-We compared the BLASTP calls with the existing full-scan HMM calls **restricted to the same 575,317 accessions**. This avoids comparing 15 remainder candidates with 394 HMM calls from the entire database.
-
-| Annotation group | Proteins in remainder | BLASTP positive | HMM positive |
-|---|---:|---:|---:|
-| Pfam only | 10 | 10 | 10 |
-| UniProt only | 8 | 4 | 0 |
-| Neither resource | 575,299 | 1 | 0 |
-| **Total** | **575,317** | **15** | **10** |
-
-**What the five extra calls mean.** Both methods recovered the ten Pfam-only entries. BLASTP also flagged four proteins supported only by UniProt and one lacking either annotation. For that last case the next step would be to inspect the alignment length, coverage, cysteine pattern and domain boundaries. A significant local match alone cannot establish a newly discovered Kunitz domain.
-
-## 8. Discussion
+## 7. Discussion
 
 The strongest structural observation is that among the 39 retained representatives, the median sequence identity was 39.22% and the median pairwise mean TM-score was 0.831. The fold therefore supplied useful landmarks across variable sequences. The sequence logo and the profile parameters point to the same biological explanation. Some positions strongly constrain the scaffold, while others can accommodate substitutions and changes in loop length.
 
@@ -499,7 +419,7 @@ The strongest predictive result is **100 of 101 held-out positives detected, wit
 
 | Limitation | Why it matters | A useful follow-up |
 |---|---|---|
-| Shared dependence on Pfam | PF00014 informed structural selection, labels and the BLASTP reference | Review disputed proteins with independent structural or experimental evidence |
+| Shared dependence on Pfam | PF00014 informed both structural selection and reference labeling | Review disputed proteins with independent structural or experimental evidence |
 | Similar domains across splits | Distinct accessions can contain identical or closely related domains | Hold out entire homology clusters and test transfer to remote relatives |
 | No sequence-only training control | The results show how this pipeline performed, but cannot isolate the effect of structural alignment | Build a sequence-only profile from the same training domains and compare it on the same split |
 | Protein-level threshold | Correct protein calls can coexist with uncertain interval boundaries or copy numbers | Evaluate predicted intervals against independently curated coordinates |
@@ -507,13 +427,13 @@ The strongest predictive result is **100 of 101 held-out positives detected, wit
 
 ### Conclusion
 
-The structure-guided profile detected the family reliably in this curated test and identified **394 Swiss-Prot proteins and 475 nonoverlapping intervals** under the primary protocol. Human-reference BLASTP recovered one additional test positive and prioritized five additional proteins in the matched remainder. Those five cases, the three full-scan HMM misses and the repeat boundaries are the most informative targets for further review.
+The structure-guided profile detected the family reliably in this curated test and identified **394 Swiss-Prot proteins and 475 nonoverlapping intervals** under the primary protocol. The three missed proteins and the boundaries of tandem repeats are the most informative cases for follow-up. Identifying the fold provides a basis for functional investigation, while confirming inhibitory activity requires additional evidence.
 
-## 9. Reproducibility
+## 8. Reproducibility
 
 **Goal.** Make it possible to trace every result to the accompanying notebook, identify which inputs were fixed and check whether a later run reproduces the same decisions.
 
-The source for this report is `Kunitz_Profile_HMM_Colab_revised.ipynb`. The saved outputs can be inspected without rerunning the searches. Cell numbers below start at zero and refer to that version. The analysis creates its working files during execution. The report does not depend on a pre-existing repository folder structure.
+The analysis was run in `Kunitz_Profile_HMM_Colab_revised.ipynb`. The saved outputs can be inspected without rerunning the searches. Cell numbers below start at zero and refer to that version. The analysis creates its working files during execution.
 
 | Notebook cells | Operation | What to inspect |
 |---|---|---|
@@ -521,9 +441,8 @@ The source for this report is `Kunitz_Profile_HMM_Colab_revised.ipynb`. The save
 | 11–19 | Search PDB, extract coordinates and perform structural alignment | 327 extracted, 324 retained, 68 alignment columns |
 | 21–27 | Sample the benchmark, reduce redundancy and compare structures | 470 validation and 202 test records, 39 representatives, 741 pairs |
 | 29–35 | Train or verify five profiles, select the cutoff and evaluate the test | Seed 200, E ≤ 9.7 × 10⁻⁵, one held-out miss |
-| 37–40 | Search Swiss-Prot and compare against the human BLASTP database | 394 proteins, 475 intervals, 195 matched test records |
+| 37–39 | Search Swiss-Prot and inspect disagreement with the annotation sources | 394 proteins, 475 intervals and 3 missed concordant positives |
 | 41–47 | Audit search size and homology, inspect taxonomy, model parameters and structures | Fixed-Z diagnostic, related pairs, profile and structural figures, consistency checks |
-| 48–49 | Complete the remainder search and the balanced BLASTP exercise | 15 remainder calls and 368 of 369 positive panel records detected |
 | 50–52 | Generate the report, summarize the analysis and verify the archive | Final counts, figure inventory, model membership and integrity checks |
 
 ### How the saved run was checked
@@ -544,17 +463,17 @@ The final archive check separately verified the ZIP contents and integrity. The 
 <details>
 <summary>Environment, execution order and reuse of saved data</summary>
 
-The saved run used Python 3.13.18, Biopython 1.88, PyHMMER 0.11.0, PyMOL Open Source 3.2.0a0.post5859 and US-align build 20261019. The setup cells check HMMER, BLAST+, NumPy, pandas, SciPy, scikit-learn, Matplotlib, Seaborn and Logomaker.
+The saved run used Python 3.13.18, Biopython 1.88, PyHMMER 0.11.0, PyMOL Open Source 3.2.0a0.post5859 and US-align build 20261019. The setup cells check HMMER, NumPy, pandas, SciPy, scikit-learn, Matplotlib, Seaborn and Logomaker.
 
 1. Open the revised notebook in Google Colab. Run the setup and configuration cells before the dependent sections. Check the two seed settings in Section 4 and the data snapshot date.
 2. For a fresh run, start with a clean runtime and disable the Drive data cache. A live download can produce different counts because the databases change. For an exact replay using the saved archive, place `Kunitz_Profile_HMM_results.zip` at the root of My Drive and enable `SAVE_RESULTS_TO_DRIVE` and `USE_DRIVE_DATA_CACHE`.
-3. Follow the cell order above. The stored model alignments are checked against their expected sampled records. The large BLASTP search can reuse saved hits when the input signature and checksum agree. The 738-protein exercise reuses 650 prior scores.
-4. Inspect the consistency table, panel counts and archive summary. The optional download cells are commented out. Each follows its corresponding figure-producing cell, so individual figures can be retrieved without changing the analysis.
+3. Follow the cell order above. The stored model alignments are checked against their expected sampled records.
+4. Inspect the consistency table, prediction counts and archive summary. The optional download cells are commented out. Each follows its corresponding figure-producing cell, so individual figures can be retrieved without changing the analysis.
 
 </details>
 
 <details>
-<summary>Core commands for the selected model and human-reference search</summary>
+<summary>Core HMMER commands for model construction and prediction</summary>
 
 The notebook handles retrieval, structural extraction, sampling, filtering and metric calculation in Python. The following commands reproduce the main external operations from the generated working directory. Reporting ceilings are higher than the final classification cutoffs.
 
@@ -568,18 +487,9 @@ hmmsearch --cpu 2 --tblout results/test_selected_model.tbl -E 1000 \
 hmmsearch --cpu 2 --tblout results/swissprot_hmmsearch.tbl \
   --domtblout results/swissprot_hmmsearch.domtblout -E 1000 --domE 1000 \
   models/kunitz_seed_200.hmm raw/swissprot_reviewed.fasta
-
-makeblastdb -in alignments/human_kunitz_reference_domains.fasta \
-  -out results/human_kunitz_reference_db -dbtype prot -parse_seqids
-
-blastp -query alignments/nonhuman_benchmark_queries.fasta \
-  -db results/human_kunitz_reference_db \
-  -out results/blastp_nonhuman_benchmark.tsv \
-  -outfmt "6 qseqid sseqid evalue bitscore pident length qlen" \
-  -evalue 1000 -max_target_seqs 1 -num_threads 2
 ```
 
-The remainder calculation builds a temporary FASTA after checking the 756 exclusions. It keeps the same BLASTP target database and output fields, compresses the raw hits and restores a decision for every query, including those without a reported alignment.
+The search commands export scores for downstream processing. Applying the frozen cutoff and resolving overlapping domain intervals are separate steps in the Python notebook.
 
 </details>
 
@@ -655,5 +565,117 @@ The tracks compare HMM predictions, Pfam intervals and UniProt features along on
 3. Paysan-Lafosse T et al. (2025). [The Pfam protein families database: embracing AI/ML](https://doi.org/10.1093/nar/gkae997). *Nucleic Acids Research* 53, D523–D534. See the [PF00014 family entry](https://www.ebi.ac.uk/interpro/entry/pfam/PF00014/).
 4. Zhang C, Shine M, Pyle AM, Zhang Y (2022). [US-align: universal structure alignments of proteins, nucleic acids and macromolecular complexes](https://doi.org/10.1038/s41592-022-01585-1). *Nature Methods* 19, 1109–1115.
 5. Eddy SR (2011). [Accelerated profile HMM searches](https://doi.org/10.1371/journal.pcbi.1002195). *PLoS Computational Biology* 7, e1002195. See the [HMMER user guide](https://eddylab.org/software/hmmer/CURRENT/Userguide.pdf).
-6. Camacho C et al. (2009). [BLAST+: architecture and applications](https://doi.org/10.1186/1471-2105-10-421). *BMC Bioinformatics* 10, 421. See the [NCBI BLAST+ manual](https://www.ncbi.nlm.nih.gov/books/NBK279690/).
-7. Laboratory 1 course brief, `7-ProjectIntro.pdf`. Slides 14–20 cover the profile HMM workflow, slides 21–24 cover reporting and slide 26 defines the human-reference BLAST exercise.
+6. Laboratory 1 course brief, `7-ProjectIntro.pdf`. Slides 14–20 describe the structure-guided profile HMM workflow and slides 21–24 cover scientific reporting.
+
+---
+
+## Separate exercise comparing BLASTP and the profile HMM
+
+*Laboratory 1 · Slide 26 · Notebook cells 40, 48 and 49*
+
+This exercise uses the completed HMM results as a fixed baseline. It has its own human reference, validation threshold and evaluation groups. Nothing in this exercise changes the HMM training set, selected seed or Swiss-Prot predictions.
+
+**Goal.** Determine how well human Kunitz domains recognize the family in nonhuman proteins, then screen the remaining Swiss-Prot entries with that same reference. BLASTP finds local similarity to an individual reference sequence. The HMM combines evidence from the residue preferences and gap patterns of an entire alignment.
+
+We used three groups because the exercise contains three different questions.
+
+| Group | Size | Question it answers |
+|---|---:|---|
+| Shared nonhuman test | 195 | Which method classified the same unseen proteins correctly? |
+| Complete balanced panel | 738 | How many of all eligible nonhuman positives did BLASTP recover alongside an equal number of negatives? |
+| Swiss-Prot remainder | 575,317 | Which other proteins passed the fixed BLASTP threshold? |
+
+### A. Construct and freeze the human reference
+
+Of the 387 concordant positives, 18 were human (taxonomy ID 9606) and 369 were nonhuman. We excluded all benchmark accessions from the reference to prevent a query from matching itself. We extracted the PF00014 intervals from the remaining human records, checked their boundaries and retained domains of 35–90 residues. The database contained **17 domains from 9 human proteins**. The accession audit confirmed zero overlap between the benchmark and the reference. We verified its sequences against the reference FASTA with `blastdbcmd`.
+
+We used full-length proteins as queries and kept the same small human-domain database as the target. This isolates the local family signal from unrelated regions of the human reference proteins and keeps the target database constant across the BLASTP searches.
+
+We retained one target per query with `-max_target_seqs 1`, allowed reporting up to E = 1,000 and selected the smallest reported E-value, breaking ties by higher bit score. A query with no alignment received a negative call. After excluding human queries, 650 benchmark proteins remained. We selected **BLASTP E ≤ 1.3 × 10⁻⁵** by maximizing MCC on the 455 nonhuman validation proteins and kept it fixed thereafter.
+
+### B. Compare the methods on the same 195 test proteins
+
+We restricted the existing HMM test predictions to the 98 positive and 97 negative nonhuman accessions. We compared them with BLASTP predictions for exactly those records. Each method retained its own validation-selected threshold because the scoring systems and search spaces differ.
+
+| Measure | Profile HMM | Human-reference BLASTP |
+|---|---:|---:|
+| Sequence E-value cutoff | 9.7 × 10⁻⁵ | 1.3 × 10⁻⁵ |
+| True positives / false negatives | 97 / 1 | 98 / 0 |
+| True negatives / false positives | 97 / 0 | 97 / 0 |
+| Sensitivity | 0.9898 | 1.0000 |
+| Specificity | 1.0000 | 1.0000 |
+| Precision | 1.0000 | 1.0000 |
+| F1 | 0.9949 | 1.0000 |
+| MCC | 0.9898 | 1.0000 |
+| ROC-AUC | 1.0000 | 1.0000 |
+| Average precision | 1.0000 | 1.0000 |
+
+**The difference was one protein.** BLASTP correctly classified the positive that fell just above the HMM threshold. Both methods ranked every positive above every negative. The difference at the chosen operating points is too small to establish which method will perform better on distant homologs or another release.
+
+### C. Complete the balanced panel required by slide 26
+
+The exercise includes all 369 nonhuman concordant positives. We replayed the original random shuffle, confirmed that the first 336 negatives matched the original benchmark and took the next 33 eligible negatives. This produced 369 negatives without changing the earlier split or thresholds.
+
+We reused the 650 existing BLASTP scores and searched the remaining 88 proteins against the same reference. This avoided repeating identical searches and kept every decision traceable to the original calibration.
+
+| Reference class | BLASTP positive | BLASTP negative | Total |
+|---|---:|---:|---:|
+| Nonhuman concordant positive | 368 | 1 | 369 |
+| Random concordant negative | 0 | 369 | 369 |
+| **Total** | **368** | **370** | **738** |
+
+BLASTP detected 368/369 positives (99.73%) and rejected all 369 sampled negatives. This larger panel includes calibration records, so its result describes overall coverage. The 195-protein subset above provides the independent comparison. A miss outside that subset explains why the two results differ.
+
+### D. Screen the remainder of Swiss-Prot
+
+We removed the 18 human positives, the 369 nonhuman positives and the 369 sampled negatives. The 18 disagreements between annotation sources remained available for review. We checked that all exclusions were unique and that no reference or panel accession remained among the queries.
+
+**576,073 − 18 − 369 − 369 = 575,317 queries**
+
+| Outcome | Proteins | Decision |
+|---|---:|---|
+| Reported alignment at or below the frozen cutoff | 15 | Candidate for review |
+| Reported alignment above the cutoff | 558,468 | Negative |
+| No reported alignment | 16,834 | Negative |
+| **Total** | **575,317** | **One decision per query** |
+
+At the reporting ceiling, BLASTP returned alignments for 558,483 queries. Only 15 passed the much stricter classification threshold. Counting all reported alignments would therefore give a misleading estimate of family membership.
+
+We compared the BLASTP calls with the existing full-scan HMM calls **restricted to the same 575,317 accessions**. This avoids comparing 15 remainder candidates with 394 HMM calls from the entire database.
+
+| Annotation group | Proteins in remainder | BLASTP positive | HMM positive |
+|---|---:|---:|---:|
+| Pfam only | 10 | 10 | 10 |
+| UniProt only | 8 | 4 | 0 |
+| Neither resource | 575,299 | 1 | 0 |
+| **Total** | **575,317** | **15** | **10** |
+
+**What the five extra calls mean.** Both methods recovered the ten Pfam-only entries. BLASTP also flagged four proteins supported only by UniProt and one lacking either annotation. For that last case the next step would be to inspect the alignment length, coverage, cysteine pattern and domain boundaries. A significant local match alone cannot establish a newly discovered Kunitz domain.
+
+<details>
+<summary>Exercise methods, BLAST+ commands and checks</summary>
+
+Cell 40 constructs the reference and calibrates the cutoff. Cell 48 searches the remaining Swiss-Prot proteins. Cell 49 assembles the full balanced panel, reusing the earlier scores. We present the labeled panel first so the reader can assess known cases before interpreting the remaining queries.
+
+```bash
+makeblastdb -in alignments/human_kunitz_reference_domains.fasta \
+  -out results/human_kunitz_reference_db -dbtype prot -parse_seqids
+
+blastp -query alignments/nonhuman_benchmark_queries.fasta \
+  -db results/human_kunitz_reference_db \
+  -out results/blastp_nonhuman_benchmark.tsv \
+  -outfmt "6 qseqid sseqid evalue bitscore pident length qlen" \
+  -evalue 1000 -max_target_seqs 1 -num_threads 2
+```
+
+The remainder step constructs a temporary FASTA after checking 756 unique exclusions. The same database, output fields and reporting settings are used throughout. The notebook can reuse the large search when its input signature and checksum agree. It compresses the raw hits and records a classification for every query, including those without reported alignments. The saved panel lists the source of each score.
+
+The human intervals and part of the reference labeling both come from PF00014. Alternative annotations or experimental evidence would help assess the five calls unique to BLASTP.
+
+**Method reference.** Camacho C et al. (2009). [BLAST+: architecture and applications](https://doi.org/10.1186/1471-2105-10-421). *BMC Bioinformatics* 10, 421. See the [NCBI BLAST+ manual](https://www.ncbi.nlm.nih.gov/books/NBK279690/).
+
+</details>
+
+### Exercise conclusion
+
+On the 195 shared test proteins, BLASTP classified **195/195** correctly and the HMM classified **194/195** correctly. Both rejected all 97 negatives. On the larger balanced panel, BLASTP recovered **368/369** positives. In the remaining database, **10 of the 15** BLASTP candidates also passed the HMM rule. The other five warrant individual review. The one-protein test advantage provides limited evidence for choosing between the methods in a different population.
