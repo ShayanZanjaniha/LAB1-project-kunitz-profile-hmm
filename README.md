@@ -1,6 +1,6 @@
 # A structure-guided profile HMM for Kunitz domains in Swiss-Prot
 
-*Laboratory of Bioinformatics I · Module 2 · University of Bologna*
+*Laboratory of Bioinformatics I · University of Bologna*
 
 [Open the notebook in Google Colab](https://colab.research.google.com/drive/1J4E7ho8eZyBjCe3RinwwXT7618f8jlU6)
 
@@ -32,7 +32,7 @@
 
 **Implementation.** The analysis used Python, US-align for structural comparison and HMMER for profile construction and sequence searches.
 
-**Contact.** Repository maintainer `ShayanZanjaniha` on GitHub.
+**Contact.** 
 
 ## 1. Introduction
 
