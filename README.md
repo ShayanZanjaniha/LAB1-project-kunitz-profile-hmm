@@ -1,60 +1,61 @@
-# Detecting Kunitz/BPTI domains in Swiss-Prot with a structure-guided profile HMM
+# A structure-guided profile HMM for Kunitz domains in Swiss-Prot
 
-*Laboratory 1 · Computational protein analysis*
+*Laboratory of Bioinformatics I · Module 2 · University of Bologna*
 
 [Open the notebook in Google Colab](https://colab.research.google.com/drive/1J4E7ho8eZyBjCe3RinwwXT7618f8jlU6)
 
+## Contents
+
+- [Abstract](#abstract)
+- [1. Introduction](#1-introduction)
+- [2. Materials and methods](#2-materials-and-methods)
+  - [Data sources and domain selection](#21-data-sources-and-domain-selection)
+  - [Structural alignment and redundancy reduction](#22-structural-alignment-and-redundancy-reduction)
+  - [Conservation of the Kunitz fold](#23-conservation-of-the-kunitz-fold)
+  - [Profile construction and training checks](#24-profile-construction-and-training-checks)
+  - [Benchmark design and evaluation criteria](#25-benchmark-design-and-evaluation-criteria)
+- [3. Results and discussion](#3-results-and-discussion)
+  - [Model selection and validation](#31-model-selection-and-validation)
+  - [Independent test performance](#32-independent-test-performance)
+  - [Swiss-Prot annotation and error analysis](#33-swiss-prot-annotation-and-error-analysis)
+  - [Domain architecture and taxonomic distribution](#34-domain-architecture-and-taxonomic-distribution)
+  - [Limitations and possible refinements](#35-limitations-and-possible-refinements)
+  - [Reproducibility checks](#36-reproducibility-checks)
+- [4. Conclusions](#4-conclusions)
+- [References](#references)
+- [Additional Program · BLASTP comparison](#additional-program)
+
 ## Abstract
 
-**Motivation.** A Kunitz domain can form most of a small inhibitor or occupy a short region of a much larger protein. We asked whether a profile hidden Markov model (HMM) trained on structurally aligned domains could detect the family in full-length proteins.
+**Motivation.** Kunitz domains occur both in short inhibitors and as repeated units in large proteins. We asked whether a profile hidden Markov model (HMM) trained on structurally aligned domains could recognize these different contexts.
 
-**Results.** We reduced 324 experimental fragments to 39 representatives and compared five models. The selected profile detected **100 of 101 positive test proteins** and rejected **all 101 negatives**. In Swiss-Prot, it identified **394 proteins** containing **475 accepted domain intervals** in total.
+**Results.** We selected 39 representatives from 324 experimental fragments and evaluated five profiles. The chosen model detected 100 of 101 held-out positives and rejected all 101 negatives (Matthews correlation coefficient 0.9901). Across 576,073 reviewed Swiss-Prot proteins, it identified 394 positive proteins and 475 nonoverlapping domain intervals. Comparing these calls with existing annotations exposed three missed consensus positives and highlighted the effect of database size on borderline matches.
 
-**Implementation.** The accompanying Google Colab notebook uses US-align for structural alignment and HMMER for profile construction and search. The analyses below refer to the saved run of 8 December 2026.
+**Availability and implementation.** The linked Colab notebook implements the analysis in Python using US-align and HMMER.
 
-## Report guide
+**Contact.** Repository maintainer `ShayanZanjaniha` on GitHub.
 
-| Stage | Question | Main result |
-|---|---|---|
-| [1. Biological question](#1-biological-question) | What feature do we want to recognize? | A conserved fold within proteins of different lengths |
-| [2. Reference labels](#2-reference-labels) | How did we define a positive protein? | 387 proteins supported by both resources |
-| [3. Structural alignment](#3-structural-alignment) | Which structures should represent the family? | 39 representatives from 324 aligned domains |
-| [4. Model selection](#4-model-selection) | Which model and cutoff should we use? | Seed 200, sequence E ≤ 9.7 × 10⁻⁵ |
-| [5. Held-out test](#5-held-out-test) | How well did the fixed rule work? | 201 correct decisions among 202 proteins |
-| [6. Swiss-Prot scan](#6-swiss-prot-scan) | How many proteins and domain copies did we find? | 394 proteins, 475 intervals |
-| [7. Discussion](#7-discussion) | What conclusions follow from the evidence? | Scope, limitations and next tests |
-| [8. Reproducibility](#8-reproducibility) | How can the analysis be checked? | Notebook steps and 38 consistency checks |
+## 1. Introduction
 
-[Supplementary figures](#supplementary-figures) · [References](#references) · [Separate exercise on slide 26](#separate-exercise-comparing-blastp-and-the-profile-hmm)
+**How can we recognize the same domain in proteins of very different lengths?** We focused on the short region that forms the Kunitz fold. A single profile can then search for that region anywhere along a protein, including several times in the same sequence.
 
-Figure numbers follow the notebook. The figure markers identify where each image belongs. The main results can be read directly from the tables and text.
+Bovine pancreatic trypsin inhibitor (BPTI), also known as aprotinin, illustrates the structural problem. Three disulfide bonds stabilize a compact α+β fold. A surface loop presents Lys15 to trypsin. In other family members, the scaffold can remain similar even when exposed residues change. This makes the family a useful case for aligning proteins by three-dimensional structure [1, 3, 6].
 
-## 1. Biological question
+![The trypsin–BPTI interface in PDB 3TGI](https://github.com/user-attachments/assets/15ff9fea-7360-4c6d-b753-3e000c94dbe7)
 
-**Goal.** Recognize a Kunitz domain wherever it occurs in a protein and determine how many copies the protein contains.
+**Figure 1. The trypsin–BPTI interface in PDB 3TGI.** The overview shows rat trypsin (chain E, gray) bound to BPTI (chain I, orange). The close-up places Lys15 in red beside protease residues within 4 Å in blue. The measured sulfur–sulfur distances for Cys5–Cys55, Cys14–Cys38 and Cys30–Cys51 were 2.03, 2.09 and 2.03 Å. The three bridges constrain the scaffold that presents the binding loop.
 
-A **domain** is a region of a protein that can form a recognizable structural unit. The same domain can occur in different proteins or several times in one protein. A search that compares only the overall lengths or sequences of the proteins can miss what those local regions have in common.
+This structure suggested a testable strategy. We would learn which positions stay conserved across experimentally resolved Kunitz domains, then test whether those preferences identify full-length proteins. We treated **protein detection** and **domain localization** as separate outcomes. A protein with three supported copies contributes one protein call and three intervals. A family match alone cannot establish its inhibitory activity or target specificity.
 
-The Kunitz/BPTI family includes small, disulfide-rich domains. In bovine pancreatic trypsin inhibitor (BPTI), the reactive loop presents Lys15 to trypsin. The surrounding scaffold constrains the loop in three dimensions. This makes the family a useful test of whether structural alignment can identify corresponding positions even when amino-acid sequences differ. The reference structure is the rat trypsin–bovine BPTI complex PDB 3TGI.
+## 2. Materials and methods
 
-<img width="3976" height="1590" alt="figure6_3tgi_trypsin_bpti_complex" src="https://github.com/user-attachments/assets/15ff9fea-7360-4c6d-b753-3e000c94dbe7" />
+**How did we build a model and give it a fair test?** We used structures to learn the family pattern, reviewed sequences to evaluate recognition and a separate validation set to choose the detection threshold. We kept the test labels out of model selection.
 
+### 2.1 Data sources and domain selection
 
-> How BPTI contacts trypsin
+**Which records could serve as training examples and which could serve as reference labels?** We fixed the input snapshot at **8 December 2026, 13:35:56 UTC**. All protein counts use the same Swiss-Prot FASTA, so an accession can be followed from annotation through prediction [2, 3].
 
-<!-- Figure 6 | figure6_3tgi_trypsin_bpti_complex.png | Notebook cell 44 (zero-based) -->
-
-The overview shows trypsin chain E in gray and inhibitor chain I in orange. The close-up shows Lys15 in red and protease residues within 4 Å in blue. We checked the chain and residue identities directly in the coordinates. The three disulfide pairs, Cys5–Cys55, Cys14–Cys38 and Cys30–Cys51, have sulfur–sulfur distances of approximately 2.03, 2.09 and 2.03 Å.
-
-**Interpretation.** The bridges stabilize the scaffold that presents the reactive loop to the enzyme. We therefore looked for positions conserved across the fold, while allowing the loop sequence to vary. Finding this fold alone cannot establish the substrate specificity or inhibitory activity of a new protein.
-
-We separated **detection** from **localization**. Detection asks whether the protein contains evidence for the family. Localization asks where each convincing match begins and ends. For example, the protein `Q868Z9` contributes one positive protein and twelve accepted intervals.
-
-## 2. Reference labels
-
-**Goal.** Establish a fixed set of proteins and reference labels before evaluating any predictions. A benchmark is difficult to interpret if a protein changes category between database downloads.
-
-The source snapshot is dated **8 December 2026, 13:35:56 UTC**. All protein-level comparisons use the same 576,073 reviewed Swiss-Prot accessions. The run used three complementary data sources.
+**Table 1. Data sources and their roles in the analysis**
 
 | Source | What the notebook retrieved | Why it was needed |
 |---|---|---|
@@ -62,9 +63,11 @@ The source snapshot is dated **8 December 2026, 13:35:56 UTC**. All protein-leve
 | Pfam PF00014 through InterPro | Reviewed protein matches and their sequence coordinates | Cross-check the UniProt labels and extract reference domains |
 | RCSB Protein Data Bank | PF00014 polymer entities, chain mappings, methods, resolution and macromolecular coordinates | Build the structural alignment and inspect the fold |
 
-### 2.1 Assign one label per protein
+Swiss-Prot supplied the complete proteins. Pfam supplied domain boundaries and a second annotation source. The PDB supplied atomic coordinates. This distinction matters because a single protein can have several domain intervals, and a single interval can be represented by many experimental chains.
 
-The code parses UniProt `DOMAIN` features containing Kunitz or BPTI and retrieves PF00014 matches separately. It intersects each list with the searched FASTA and compares them by accession. This avoids counting repeated domains as additional proteins. Both sources draw on existing biological knowledge, so their agreement is an operational reference standard with possible shared biases.
+We extracted UniProt `DOMAIN` features containing Kunitz or BPTI and retrieved reviewed PF00014 matches from InterPro. We restricted both lists to accessions in the FASTA and assigned each accession to one of four groups. The interval coordinates were kept separately for later analysis.
+
+**Table 2. Agreement between UniProt and Pfam at the protein level**
 
 | UniProt feature | Pfam PF00014 | Proteins | Role |
 |---|---|---:|---|
@@ -74,32 +77,11 @@ The code parses UniProt `DOMAIN` features containing Kunitz or BPTI and retrieve
 | Absent | Present | 10 | Held out for annotation review |
 | **Total** | | **576,073** | Full search universe |
 
-We used proteins supported by both resources as reference positives and proteins without support from either as reference negatives. We set the 18 disagreements aside so that uncertain labels could be inspected after prediction. Absence of an annotation is weaker evidence than an experimental demonstration that the domain is absent.
+The resources agreed on 387 positives and 575,668 negatives. We reserved the 18 disagreements for later review. Only 0.0672% of the entire database had both positive annotations. A classifier that always predicted absence would therefore appear highly accurate while missing the entire family. This motivated a balanced evaluation set.
 
-### 2.2 Account for class imbalance
+**Which PDB coordinates should enter the alignment?** We searched RCSB polymer entities annotated with PF00014. An entity describes a distinct molecule in a PDB entry, while a chain is one physical copy. We mapped each family interval to the corresponding mmCIF chains and extracted only observed residues within that interval. This excluded binding partners and unrelated domains on the same chain. We recorded mutations, missing coordinates and chain identifiers so that experimental variants could be traced [1, 6].
 
-Only **0.0672%** of the database had a positive label from both sources. A classifier calling every entry negative would therefore appear highly accurate on the concordant population. The balanced benchmark gives both classes equal weight. The full search then shows how the chosen rule behaves at database scale.
-
-<img width="4684" height="3184" alt="figure1_label_and_structure_quality" src="https://github.com/user-attachments/assets/6276caa9-b30b-4513-b760-80f7c73142ad" />
-
-
-> Annotation agreement and structural quality
-
-<!-- Figure 1 | figure1_label_and_structure_quality.png | Notebook cell 15 (zero-based) -->
-
-Panel A uses a logarithmic scale to show the small discordant groups alongside the large negative class. Panel B shows that 183 of 206 PDB domain intervals were 53 residues long. Panel C summarizes 300 numeric resolution values with a median of 1.90 Å. Panel D shows complete coordinate coverage for 304 of 327 extracted fragments.
-
-**Interpretation.** The narrow length distribution supports extracting a compact domain. The coordinate records also show why we checked coverage separately from resolution. An experiment can resolve its observed residues well and still leave part of the annotated sequence unmodeled. The counts change from intervals to fragments because a single interval can occur in several chains.
-
-## 3. Structural alignment
-
-**Goal.** Build a training alignment in which each column represents comparable positions in the Kunitz fold. This requires both reliable coordinates and a way to limit the influence of repeatedly studied proteins.
-
-### 3.1 Extract the domain from each structure
-
-A PDB chain can include other domains or a binding partner. Training on an entire complex could teach the model to recognize unrelated sequence. The notebook therefore verifies the PF00014 interval, maps its entity coordinates to each relevant mmCIF chain and extracts only the residues observed inside that interval. It records mutation annotations, missing coordinates and structure identifiers for later inspection.
-
-A polymer entity describes a distinct molecular sequence within a PDB entry. A chain is one physical copy of that entity. For each mapped chain, coordinate coverage was the fraction of the annotated interval for which residues could be observed.
+**Table 3. Selection of experimental Kunitz fragments**
 
 | Stage | Count | Decision and rationale |
 |---|---:|---|
@@ -111,31 +93,23 @@ A polymer entity describes a distinct molecular sequence within a PDB entry. A c
 | Resolution criterion passed | 324 | Exclude three fragments above 3.5 Å. Keep and flag 27 NMR fragments without numeric resolution |
 | At least 60% coordinate coverage | 324 | Require observed residues across most of the annotated interval |
 
-The rise from 204 intervals to 327 fragments comes from mappings to multiple chains. The resolution histogram counts fragments, so different fragments may inherit the same experimental resolution. The 27 missing NMR values were excluded from numeric summaries and retained in the structural audit.
+Two intervals fell outside the length range. The remaining 204 intervals yielded 327 fragments because several chains can represent the same interval. Three fragments failed the resolution filter. All 324 remaining fragments met the coverage rule. We retained the 27 NMR fragments without a numeric resolution and excluded them from resolution summaries.
 
-<img width="5734" height="2794" alt="figure7_pdb_filtering_funnel" src="https://github.com/user-attachments/assets/1a328cb6-f2c2-43d0-a4dc-8555cec53789" />
+![Annotation agreement and structural data quality](https://github.com/user-attachments/assets/6276caa9-b30b-4513-b760-80f7c73142ad)
 
+**Figure 2. Annotation agreement and structural data quality.** Panel A uses a logarithmic axis to show the 18 disagreements beside the large negative class. In panel B, 183 of 206 PDB intervals span 53 residues. Panel C summarizes 300 fragments with a numeric resolution, with a median of 1.90 Å. Panel D shows complete coordinate coverage for 304 of 327 fragments. Resolution describes the level of detail in a structure. Coverage measures how much of the annotated domain was observed. Both checks were needed.
 
-> From PDB records to five candidate profiles
+**Outcome.** The 324 retained domain fragments supplied the alignment input. We kept their linked protein accessions for exclusion from the evaluation sets.
 
-<!-- Figure 7 | figure7_pdb_filtering_funnel.png | Notebook cell 22 (zero-based) -->
+### 2.2 Structural alignment and redundancy reduction
 
-Read the upper row from left to right and follow the arrows back along the lower row. The workflow moves from 205 entities to 206 intervals, 204 eligible intervals, 327 chain fragments, 324 quality-controlled fragments and 39 representatives. Each of the five profiles used 31 representatives.
+**How could we align equivalent residues without letting a frequently studied protein dominate the model?** We first established positional correspondence in three dimensions. We then selected representatives from the aligned domains so that repeated structural determinations would have less influence on training.
 
-**Interpretation.** Only three extracted fragments failed the experimental quality filters. Redundancy reduction removed 285 more from the training pool. Repeated observations of similar domains account for most of the reduction. The increase at chain extraction reflects a change in the unit counted.
+We used US-align in multiple-structure mode (`-mm 4 -mol prot`) to superpose the isolated domains [4]. Spatial correspondence helps align residues that occupy similar positions even after substitutions have reduced sequence identity. We standardized gaps and checked that all **324 rows spanned the same 68 alignment columns**. We retained both FASTA and Stockholm representations so the selected rows could be passed to HMMER without realignment.
 
-### 3.2 Align by structure and reduce redundancy
+**Why require both identity and coverage?** A short conserved motif can match perfectly even when the surrounding domains differ. For each local alignment, we calculated identity as the fraction of paired positions with identical residues. We divided the number of paired positions by the shorter domain length to calculate coverage. We grouped two sequences only if identity was **at least 90%** and coverage was **at least 80%**.
 
-We used US-align in multiple-structure mode (`-mm 4 -mol prot`) to superpose the isolated domains. Spatial correspondence helps align residues that occupy similar positions even after substitutions have reduced sequence identity. We standardized gaps and checked that all **324 rows spanned the same 68 alignment columns**. We retained both FASTA and Stockholm representations so the selected rows could be passed to HMMER without realignment.
-
-The largest group of near-duplicates contained 171 fragments. If all copies entered training together, one well-studied sequence could dominate the alignment. We compared each candidate against the representatives already retained, using ungapped domain sequences and local alignment. Two conditions had to hold at the same time.
-
-| Criterion | Calculation | Minimum | Why we used it |
-|---|---|---:|---|
-| Identity | Identical residue pairs / aligned residue pairs | 90% | Identify nearly identical regions |
-| Coverage | Aligned residue pairs / shorter domain length | 80% | Require the similarity to extend across most of a domain |
-
-For example, 18 identical residues in an alignment of 20 paired positions give 90% identity. If the shorter domain is 50 residues long, coverage is only 40%. The pair stays separate because matching part of the conserved core is insufficient to classify the complete domains as redundant.
+For example, 18 identical pairs among 20 aligned positions give 90% identity. If the shorter domain has 50 residues, coverage is just 40%. The filter keeps the two domains separate because the match covers too little of the sequence.
 
 <details>
 <summary>How representatives were selected and checked</summary>
@@ -146,24 +120,37 @@ Every removed fragment had a qualifying representative. Replaying the procedure 
 
 </details>
 
+**Table 4. Sequence diversity before and after representative selection**
 
+| Measure | Initial alignment | After selection |
+|---|---:|---:|
+| Domain fragments | 324 | 39 |
+| PDB entries | 196 | 36 |
+| Reviewed accessions mapped in the lineage data | 29 | 27 |
+| Organism identifiers with a mapping | 18 | 17 |
+| Median fragment length | 53 aa | 53 aa |
+| Unique sequence pairs | 52,326 | 741 |
+| Pairs passing both cutoffs in the local alignment | 17,924 | 0 |
+| Pairs passing both cutoffs in the structural alignment | 17,733 | 0 |
+| Median identity in the structural alignment | 46.15% | 39.22% |
 
-We retained **39 of 324 fragments (12.0%)** while preserving 17 of the 18 mapped organism identifiers. The median length remained 53 residues. This makes a simple shift toward much shorter fragments an unlikely explanation for the lower median identity.
+The filter removed 285 fragments but retained 17 of the 18 mapped organism identifiers. Median length stayed at 53 residues. The lower identity after selection therefore reflects less repeated sampling of close sequences, with little change in typical fragment length. One starting fragment lacked a reviewed mapping, so organism counts describe the mapped subset.
 
-<img width="4234" height="3334" alt="figure_redundancy_reduction" src="https://github.com/user-attachments/assets/83f0b3fd-3d35-4c4b-9b21-6d764652ec03" />
+![Sequence identity before and after filtering](https://github.com/user-attachments/assets/83f0b3fd-3d35-4c4b-9b21-6d764652ec03)
 
+**Figure 3. Sequence identity before and after filtering.** The original heatmap contains a large block of nearly identical sequences. After filtering, this block largely disappears. The histograms use identical five-percentage-point bins and normalize each distribution by its own pair count. This lets us compare 52,326 original pairs with 741 retained pairs. The dashed line marks identity alone. Different gap placements in local and structural alignments explain the small difference in their original pair counts above both cutoffs.
 
-> Pairwise identity before and after filtering
+![Representative groups and the joint identity and coverage criterion](https://github.com/user-attachments/assets/18e55a10-05f8-43f6-9569-cb049c22a3b0)
 
-<!-- Figure 12 | figure_redundancy_reduction.png | Notebook cell 24 (zero-based) -->
+**Figure 4. Representative groups and the joint identity and coverage criterion.** The largest group, represented by 8PTI, contains 171 of the 324 fragments. Sixteen groups have only one member. The center panel shows pair density before filtering, and the right panel shows individual pairs afterwards. Seventeen retained pairs reach 90% local identity, yet all fall below 80% coverage. The empty outlined region confirms that no retained pair satisfies both criteria.
 
-The histograms use the same five-percentage-point bins. Each distribution uses its own number of unique sequence pairs as the denominator. The bright block of high identities in the original heatmap largely disappears after selection. The dashed line marks the 90% identity criterion.
+**Outcome.** We retained **39 representatives**. Each of the 285 excluded fragments had a documented match to a retained representative. We next checked whether the more diverse alignment still described one coherent fold.
 
-**Interpretation.** The median identity in the structural alignment fell from 46.15% to 39.22%. No retained pair passed both redundancy criteria. This demonstrates a change in representation. Its effect on prediction would require a controlled comparison with an unfiltered model. Figure S1 explains why a few high local identities remain.
+### 2.3 Conservation of the Kunitz fold
 
-### 3.3 Check whether the fold survives sequence variation
+**Did the selected domains still share the same structure despite their sequence differences?** We compared all 39 × 38 / 2 = 741 unique pairs with US-align. For each pair we averaged the two TM-scores obtained by normalizing to the two chain lengths. A higher TM-score indicates a more similar overall fold. We also calculated the root-mean-square deviation (RMSD) of aligned Cα atoms. A smaller RMSD indicates closer spatial agreement [4].
 
-We examined all 39 × 38 / 2 = **741 unique pairs** of representatives. US-align reports a TM-score normalized to each chain length. We averaged the two values to avoid choosing a privileged chain. We also measured the root-mean-square deviation (RMSD) of aligned Cα atoms. A higher TM-score indicates greater overall structural similarity. A lower RMSD indicates closer superposition of the aligned atoms.
+**Table 5. Sequence and structural similarity among the 39 representatives**
 
 | Measurement | Observed result | Reading |
 |---|---:|---|
@@ -175,67 +162,31 @@ We examined all 39 × 38 / 2 = **741 unique pairs** of representatives. US-align
 | Pairs with ≥80% coverage in both alignments | 703 of 741 | Subset used for the identity versus TM-score plot |
 | Spearman correlation in that subset | 0.067 | A weak monotonic relationship in this selected sample |
 
-<img width="1600" height="1152" alt="figure8_structural_seed_superposition" src="https://github.com/user-attachments/assets/f09f9b15-8da9-4b28-8d76-c34914726491" />
+The typical pair shared fewer than half of its aligned amino acids, yet its mean TM-score was high and its Cα deviation was small. The median alignment covered the full shorter domain. This makes it unlikely that the apparent similarity arose solely from a short matching segment.
 
+![Sequence identity and structural similarity for the same domain pairs](https://github.com/user-attachments/assets/2f0c3150-723c-40f6-9e6a-afdd2b0f53af)
 
-> Superposition of five representative structures
+**Figure 5. Sequence identity and structural similarity for the same domain pairs.** Each matrix uses the same cluster order, so a row and column refer to the same pair throughout. Gray cells mark comparisons with insufficient coverage. The scatter plot retains 703 pairs with at least 80% shorter-domain coverage in both alignments. Many moderately similar sequences have high TM-scores. The rank correlation of 0.067 describes this filtered sample, where pairs share domains and the identity range is restricted.
 
-<!-- Figure 8 | ![Uploading figure8_structural_seed_superposition.png…]().png | Notebook cell 44 (zero-based) -->
+We then asked where the structural differences occur. We clustered the representatives by average linkage on 1 − mean TM-score and chose a central observed structure from each of five clusters. PyMOL aligned their Cα atoms for visual inspection. These five structures illustrate structural diversity and were selected independently of the subsequent training samples.
 
-We clustered structures by average linkage using 1 − mean TM-score as the distance. We selected a central observed structure from each of five clusters and superposed their Cα atoms in PyMOL. The three reference disulfides mark the core. The largest visible deviations occur in exposed loops.
+![Superposition of five Kunitz structures](https://github.com/user-attachments/assets/f09f9b15-8da9-4b28-8d76-c34914726491)
 
-**Interpretation.** The compact core supplies useful alignment landmarks while the loops tolerate variation. The five structures illustrate the range of shapes. They were selected for display independently of the five model-training subsets.
+**Figure 6. Superposition of five Kunitz structures.** The central elements overlap closely around the three disulfide bridges shown on the reference structure. Several exposed loops diverge. A single overall similarity score would hide the distinction between the conserved core and the more variable surface.
 
-<img width="4527" height="3946" alt="figure10_integrated_sequence_structure" src="https://github.com/user-attachments/assets/2f0c3150-723c-40f6-9e6a-afdd2b0f53af" />
+![Amino-acid conservation across the 39 aligned representatives](https://github.com/user-attachments/assets/4d8f70d4-8325-4bf8-9e8f-66c7375c914e)
 
+**Figure 7. Amino-acid conservation across the 39 aligned representatives.** Tall stacks identify informative columns. The six cysteine guides map the disulfide pairs in Figure 1. The orange guide marks Lys15, surrounded by more variable positions. We transferred mature BPTI numbering through the 8PTI representative, so residue numbers need not equal alignment columns. The prominent cysteines agree with the structural evidence for a conserved scaffold.
 
-> Sequence identity, TM-score and RMSD
+**Outcome.** The alignment contained both stable structural landmarks and variable positions. That combination justified fitting a profile that assigns a different amino-acid distribution to each consensus position.
 
-<!-- Figure 10 | figure10_integrated_sequence_structure.png | Notebook cell 26 (zero-based) -->
+### 2.4 Profile construction and training checks
 
-The three matrices share the same structural clustering order. A pair can be followed at the same row and column across panels. Gray cells denote masked comparisons with insufficient coverage. The scatter plot retains 703 pairs that pass the coverage rule in both alignments.
+**Would different choices of representative structures change the model?** We drew five training samples from the same set of 39 domains. Each draw used 80% of the pool, rounded to 31 domains, sampled without replacement. We used seeds **0, 50, 100, 150 and 200** so each draw could be reproduced. The five samples can overlap. The eight unused domains in each draw were never treated as an independent test set.
 
-**Interpretation.** Many pairs have moderate sequence identity and similar structures. The low rank correlation is consistent with considerable variation within an already selected fold. Pairs share domains and redundancy filtering has restricted the range of identities, so this observation cannot establish independence between sequence and structure.
+For every sample we preserved the structural alignment columns in Stockholm format and ran HMMER `hmmbuild --amino --symfrac 0.5` [5]. The occupancy rule determines which columns have enough residue support to become consensus positions. Each of the five profiles had **53 match states** from the original 68 alignment columns.
 
-<img width="9669" height="3369" alt="figure5_nonredundant_kunitz_sequence_logo" src="https://github.com/user-attachments/assets/4d8f70d4-8325-4bf8-9e8f-66c7375c914e" />
-
-
-> Residue conservation in the structural alignment
-
-<!-- Figure 5 | figure5_nonredundant_kunitz_sequence_logo.png | Notebook cell 42 (zero-based) -->
-
-The sequence logo summarizes all 39 representatives. Tall stacks mark informative columns. The six cysteine guides map the disulfide pairs from Figure 6. We transferred mature BPTI numbering through the 8PTI representative, so an alignment column number can differ from the residue number. Orange marks Lys15.
-
-**Interpretation.** Several prominent cysteines coincide with disulfide positions. The more variable region around Lys15 helps explain how a shared scaffold can accommodate different binding preferences. A position-specific profile can retain these strong and weak constraints simultaneously.
-
-## 4. Model selection
-
-**Goal.** Choose a training subset and a decision threshold without using test outcomes. We kept the evaluation proteins fixed so that differences between models could be attributed to the profiles and their validation cutoffs.
-
-### 4.1 Keep training, validation and testing separate
-
-The profiles learned from isolated structural domains. We evaluated them on complete protein sequences, where the relevant domain may occupy only a small fraction of the sequence. This distinction mirrors the intended application to Swiss-Prot.
-
-We set aside the 18 disputed annotations and excluded the 30 accessions linked to the quality-controlled PDB records, entries described as fragments and sequences shorter than 35 residues. The 30 identifiers are the full exclusion list. The 29 reviewed mappings in Section 3 count the subset matched to the lineage snapshot. After applying all eligibility criteria, 336 of the original 387 concordant positives remained. We sampled 336 eligible negatives and divided each class in approximately the same 70/30 ratio.
-
-| Input | Composition | Purpose |
-|---|---|---|
-| Training for each candidate | 31 of 39 aligned domains | Learn the family profile |
-| Validation | 235 positives + 235 negatives | Select a model and cutoff on 470 proteins |
-| Held-out test | 101 positives + 101 negatives | Evaluate the selected rule on 202 proteins |
-
-Two kinds of random seed controlled different parts of this design.
-
-| Parameter | Value | What changes when it changes? |
-|---|---|---|
-| `SPLIT_SEED` | `314159` | Which negatives are sampled and how the sorted, shuffled protein lists are divided |
-| `MODEL_SEEDS` | `0, 50, 100, 150, 200` | Which 31 structural representatives enter each candidate alignment |
-
-The value 314159 is a fixed starting value for the pseudorandom generator. It has no biological interpretation. Changing it would change the benchmark. The five model seeds vary only the training sample. Their subsets can overlap, and the eight unused representatives in a given draw do not form its test set.
-
-### 4.2 Build five profiles
-
-For each seed, we sampled 80% of the 39 representatives without replacement, rounded to 31. We preserved the aligned columns in a Stockholm file and ran `hmmbuild --amino --symfrac 0.5`. A profile HMM describes which amino acids are likely at each consensus position and how often the alignment follows one of three paths.
+**Table 6. How a profile HMM represents sequence variation**
 
 | State | Role during alignment |
 |---|---|
@@ -243,13 +194,61 @@ For each seed, we sampled 80% of the 39 representatives without replacement, rou
 | Insert | Allow additional residues between consensus positions |
 | Delete | Skip a consensus position when the query lacks that residue |
 
-The occupancy rule allows columns with sufficient residue support to become match states. It explains why the original alignment can contain 68 columns while all five models have **53 match states**. Each model reported all 31 of its training domains at the permissive reporting ceiling. Seed 200 also recovered all 31 at its final cutoff. This is a check that training and search worked. Predictive performance still requires a separate test.
+Together these states allow a candidate sequence to follow the conserved core while accommodating an extra loop residue or a missing position. The profile can therefore score local domains embedded in otherwise unrelated full-length proteins.
 
-### 4.3 Select the cutoff on validation data
+![From experimental structures to five candidate profiles](https://github.com/user-attachments/assets/1a328cb6-f2c2-43d0-a4dc-8555cec53789)
 
-An **E-value** estimates the number of chance matches at least this strong expected for a search of the given size. Lower values provide stronger evidence. We allowed `hmmsearch` to report weak matches up to E = 1,000 so we could evaluate candidate cutoffs. A reported match counted as positive only when the sequence E-value was at or below the chosen cutoff.
+**Figure 8. From experimental structures to five candidate profiles.** The upper row follows PDB entities, intervals and chain fragments. The lower row follows quality control, structural alignment, representative selection and profile construction. The increase during chain extraction comes from multiple physical copies. The largest decrease, from 324 to 39, comes from sequence redundancy. Experimental quality filtering alone removed only three fragments.
 
-We evaluated zero, each observed finite validation E-value up to 1,000 and the ceiling itself. For every cutoff we counted true positives (TP), false positives (FP), true negatives (TN) and false negatives (FN). We maximized the **Matthews correlation coefficient (MCC)** because it uses all four counts. MCC ranges from −1 for complete disagreement to +1 for perfect agreement, with 0 indicating no correlation.
+**Training check.** We searched each model against its own 31 ungapped training domains using `hmmsearch`. All five reported **31/31** at the permissive reporting ceiling of E = 1,000. This check would expose a badly formed alignment or profile, but a model can recognize familiar inputs and still fail on new proteins. We therefore evaluated the five models on the same independent collection of full-length sequences.
+
+### 2.5 Benchmark design and evaluation criteria
+
+**How could we choose a cutoff without using the final test results?** We assigned separate roles to training, validation and testing. Training established the profile parameters. Validation selected the profile and its operating threshold. Only the selected rule was evaluated on the held-out test set.
+
+We kept reviewed Swiss-Prot sequences with concordant labels. We excluded entries described as fragments, sequences shorter than 35 residues and all proteins whose accessions appeared on the list of 30 PDB-linked identifiers. This list covered all linked records, including one without a reviewed lineage mapping in Table 4. These filters left 336 eligible positives. We sampled an equal number of eligible negatives.
+
+We sorted the two accession lists and used `SPLIT_SEED = 314159` to shuffle them reproducibly. We divided each class approximately 70/30. This seed fixes the benchmark. The five seeds in Section 2.4 vary the training domains while leaving the evaluation proteins unchanged.
+
+**Table 7. Distinct roles of the structural and protein datasets**
+
+| Input | Composition | Purpose |
+|---|---|---|
+| Training for each candidate | 31 of 39 aligned domains | Learn the family profile |
+| Validation | 235 positives + 235 negatives | Select a model and cutoff on 470 proteins |
+| Held-out test | 101 positives + 101 negatives | Evaluate the selected rule on 202 proteins |
+
+The same 470 validation proteins were available for all five profiles. We reserved 202 proteins for the final test, with 101 in each class. Keeping these records separate prevents a favorable test result from influencing the choice of model.
+
+**How is a search hit converted to a decision?** A bit score summarizes alignment evidence. The E-value estimates the number of chance matches at least as strong expected in a search of that size. Smaller E-values give stronger evidence. We kept weak reported hits up to E = 1,000 for analysis. The actual classification rule was **sequence E ≤ the validation-selected cutoff**. We retained all proteins with no reported hit and classified them as negative.
+
+We counted true positives (TP), false positives (FP), true negatives (TN) and false negatives (FN). We optimized the Matthews correlation coefficient (MCC) because it uses all four counts. Its range runs from −1 for complete disagreement through 0 for no correlation to +1 for perfect agreement.
+
+<details>
+<summary>Metric definitions and treatment of missing scores</summary>
+
+- Sensitivity = TP / (TP + FN). Specificity = TN / (TN + FP).
+- Precision = TP / (TP + FP). Accuracy = (TP + TN) / (TP + FP + TN + FN).
+- F1 = 2TP / (2TP + FP + FN).
+- MCC = (TP × TN − FP × FN) / √[(TP + FP)(TP + FN)(TN + FP)(TN + FN)].
+
+The area under the receiver operating characteristic curve (ROC-AUC) measures how well scores rank positives above negatives. Average precision summarizes precision as recall increases. These ranking measures complement the confusion matrix at one cutoff.
+
+A query with no reported hit received an infinite E-value for classification and a tied ranking score of −300. Other hits were ranked by −log₁₀(E). Reported zero E-values were replaced with the smallest positive floating-point value before taking the logarithm.
+
+</details>
+
+**Outcome.** Each candidate faced the same protein-level evaluation, with a predefined selection criterion and an untouched test set.
+
+## 3. Results and discussion
+
+**How well did the profile generalize?** We first compared the candidates on validation proteins, then measured the selected model on the held-out test set. Only after fixing the decision rule did we interpret its predictions across the full database.
+
+### 3.1 Model selection and validation
+
+**Which training sample and E-value threshold gave the best balance of errors?** For each candidate, we evaluated zero, every finite validation E-value up to 1,000 and the reporting ceiling itself. We retained the smallest cutoff attaining the maximum MCC. We ranked profiles by validation MCC, then ROC-AUC and finally ascending seed number if a tie remained.
+
+**Table 8. Validation results at the best cutoff for each profile**
 
 | Seed | Best validation cutoff | TP | FP | TN | FN | MCC | ROC-AUC | Average precision |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -259,50 +258,56 @@ We evaluated zero, each observed finite validation E-value up to 1,000 and the c
 | 150 | 3.5 × 10⁻⁸ | 233 | 0 | 235 | 2 | 0.9915 | 0.9957 | 0.9957 |
 | **200** | **9.7 × 10⁻⁵** | **234** | **0** | **235** | **1** | **0.9958** | **0.9979** | **0.9979** |
 
-For tied maxima within a model, we chose the smallest cutoff. Across models, we ranked by MCC, then area under the ROC curve (ROC-AUC), then ascending seed number. **Seed 200 recovered one more validation positive with the same zero false positives.** This small advantage determined the choice. We fixed the model and `E ≤ 0.000097` before evaluating the test set.
+Four profiles detected 233 of 235 positives. Seed 200 detected 234 and rejected the same 235 negatives. One additional correct decision accounts for its higher MCC. The numeric seed has no biological significance, and the size of a cutoff by itself says little about model quality.
 
-<img width="3934" height="1444" alt="figure3_seed_threshold_sensitivity" src="https://github.com/user-attachments/assets/994693a6-6c64-44cb-837a-eae1a69f29bf" />
+![Validation performance as the E-value cutoff changes](https://github.com/user-attachments/assets/ea40593b-04f8-421a-b9bc-05c19ad450b7)
 
+**Figure 9. Validation performance as the E-value cutoff changes.** Moving right admits weaker matches. The upper panels track MCC and F1. The lower panels show zero false positives across the grid and a decline in false negatives. The highlighted seed 200 reaches one miss at the selected cutoff. That last validation protein had no reported hit, so relaxing the threshold on these scores could not recover it. The 300-point logarithmic grid was used for display. We used the observed values to locate the precise optimum.
 
-> How the validation threshold changes the result
+**Decision.** We fixed **seed 200 and E ≤ 9.7 × 10⁻⁵** before scoring the test set. The selected profile also recognized all 31 of its own training domains at this stricter threshold.
 
-<!-- Figure 3 | figure3_seed_threshold_sensitivity.png | Notebook cell 34 (zero-based) -->
+#### Information content of the fitted profiles
 
-Each curve follows one profile as the cutoff becomes more permissive. A step occurs when a newly admitted protein changes the confusion matrix. The highlighted point marks the first cutoff achieving the best validation MCC for seed 200.
+**What distinguished the five profiles?** We compared the saved HMMER statistics to see whether overall composition or information content explained the small performance difference. All five profiles had the same length and the same number of input domains. The effective sequence count describes the contribution of related sequences after model weighting.
 
-**Interpretation.** Several thresholds can give the same decisions between adjacent observed E-values. We used the observed values for optimization and a 300-point logarithmic grid only for plotting. The error counts in Figure S4 explain the shape of the curves.
+![Information content and effective sequence count across five profiles](https://github.com/user-attachments/assets/39ea1eeb-2768-4ade-9243-5312a0574fd7)
 
-### 4.4 Inspect what the selected model learned
+**Figure 10. Information content and effective sequence count across five profiles.** Orange identifies the selected model. Mean match-state relative entropy rounds to 1.05 bits for all five profiles. Composition divergence ranges from 0.19 to 0.20 bits. Effective sequence count varies more, from 2.58 to 2.93. Seed 200 has the lowest effective count but recovers one more positive. Global summary statistics alone therefore do not explain the validation ranking.
 
-We read the fitted profile directly with PyHMMER. Unlike the logo of all 39 representatives in Figure 5, this analysis describes the actual probabilities learned from the 31 selected domains.
+We examined the selected model position by position with PyHMMER. Figure 7 summarizes all 39 representatives, whereas the following profile uses only the 31 training domains drawn with seed 200.
 
-<img width="5134" height="6034" alt="figure11_selected_hmm_parameter_heatmaps" src="https://github.com/user-attachments/assets/9a652c96-ba6b-43a5-9a44-0c5f6fe53766" />
+![Residue preferences and transitions of the selected profile](https://github.com/user-attachments/assets/9a652c96-ba6b-43a5-9a44-0c5f6fe53766)
 
-
-> Profile logo, emissions, transitions and information
-
-<!-- Figure 11 | figure11_selected_hmm_parameter_heatmaps.png | Notebook cell 42 (zero-based) -->
-
-Panel A shows the profile logo. Panel B reports residue probabilities and panel C shows enrichment relative to the background. Panel D displays the probabilities of moving between states. Gray terminal cells mark unavailable transitions. Panel E compares uncertainty at each position with its information relative to background.
-
-**Interpretation.** A common amino acid can have high probability without being unusually enriched. Reading panels B and C together identifies residues that are especially characteristic of a position. Positions concentrated on a few unusual residues tend to have low uncertainty and high information. The mean information was 1.046 bits per match state. Figure S3 compares all five profiles.
+**Figure 11. Residue preferences and transitions of the selected profile.** Panel A shows the profile logo. Panels B and C distinguish the absolute probability of a residue from its enrichment over background. Panel D shows transitions between match, insert and delete states. Gray terminal cells indicate unavailable transitions. Panel E shows how strongly each position favors particular residues. Several cysteine-rich positions have high information and low uncertainty, consistent with the disulfide-stabilized scaffold in Figure 1.
 
 <details>
-<summary>How to read the information scores</summary>
+<summary>Position-specific scores and exact model statistics</summary>
 
 For residue a at position i, the emission score is `log₂[pᵢ(a) / q(a)]`, where q is the HMMER null1 background frequency. A score of +1 bit means twice the background probability. Shannon entropy measures how spread out the probabilities are. Relative entropy (KL divergence) measures how far the distribution is from background. In the profile logo each residue receives its state probability multiplied by the state’s relative entropy.
 
 Outgoing transitions are normalized separately for match, insert and delete states. A high transition probability describes a preferred alignment path. It does not measure amino-acid enrichment.
 
+**Table 8a. Profile statistics calculated from the saved models, with entropies and divergences in bits**
+
+| Seed | Effective sequences | Mean Shannon entropy | Mean match-state KL | Composition KL |
+|---:|---:|---:|---:|---:|
+| 0 | 2.7965 | 3.3299 | 1.0475 | 0.19 |
+| 50 | 2.9176 | 3.3334 | 1.0469 | 0.19 |
+| 100 | 2.9327 | 3.3404 | 1.0463 | 0.19 |
+| 150 | 2.8798 | 3.3421 | 1.0462 | 0.20 |
+| **200** | **2.5770** | **3.3354** | **1.0461** | **0.19** |
+
+The selected model carries an average of 1.0461 bits of positional information relative to the HMMER background. Composition divergence describes the overall mixture of amino acids, so its smaller value answers a different question. The agreement of the rounded match-state values with Figure 10 also explains why the bars look almost identical.
+
 </details>
 
-## 5. Held-out test
+The profile captured strong constraints at particular positions alongside variation elsewhere. We next tested the locked rule on proteins that had played no role in choosing it.
 
-**Goal.** Estimate how well the frozen profile and threshold classify proteins that played no role in model selection.
+### 3.2 Independent test performance
 
-### 5.1 Separate ranking quality from classification accuracy
+**How many previously held-out proteins did the selected profile classify correctly?** We ran `hmmsearch` on all 202 test sequences and joined the hit table back to the complete list of test accessions. This step kept the 101 negatives with no reported hit in the denominator for specificity.
 
-We searched the 202 test proteins with the selected profile. We joined the search output back to the complete test list so that every protein contributed one decision. Dropping queries with no reported hit would have removed all 101 test negatives and made specificity impossible to estimate correctly.
+**Table 9. Validation and held-out test performance at E ≤ 9.7 × 10⁻⁵**
 
 | Measure | Validation | Test | Interpretation |
 |---|---:|---:|---|
@@ -319,25 +324,18 @@ We searched the 202 test proteins with the selected profile. We joined the searc
 | ROC-AUC | 0.9979 | 1.0000 | How well scores separate the classes across cutoffs |
 | Average precision | 0.9979 | 1.0000 | Precision summarized over changes in recall |
 
-<img width="4234" height="3334" alt="figure2_validation_test_performance" src="https://github.com/user-attachments/assets/f8b6e283-f86e-41a2-9ba7-9c51bc831254" />
+The selected model made 201 correct decisions in 202 tests. It missed one positive and made no false-positive calls. Test sensitivity was 99.01% and observed specificity was 100%. The validation scores helped select the model, so the test scores provide the more informative estimate of transfer to new records.
 
+![Ranking performance and classification at the fixed threshold](https://github.com/user-attachments/assets/f8b6e283-f86e-41a2-9ba7-9c51bc831254)
 
-> ROC and precision–recall curves with confusion matrices
-
-<!-- Figure 2 | figure2_validation_test_performance.png | Notebook cell 32 (zero-based) -->
-
-The upper panels show performance across thresholds. The ROC curve relates sensitivity to the false-positive rate, while the precision–recall curve shows the fraction of correct positive calls as more positives are recovered. The lower matrices apply the single validation-selected cutoff.
-
-**Interpretation.** All 101 test positives produced a reported match and ranked above all 101 negatives, which had no reported match. This gives perfect ranking. One positive still fell outside the decision threshold, so the fixed rule classified 201 of 202 proteins correctly.
+**Figure 12. Ranking performance and classification at the fixed threshold.** The upper panels summarize ROC and precision–recall performance across cutoffs. The lower panels show the confusion matrices at the chosen cutoff. Every test positive had a reported hit and ranked above the 101 no-hit negatives, yielding a test ROC-AUC and average precision of 1.0. One of those positives still fell outside the fixed threshold. Perfect separation by rank can therefore coexist with one classification error.
 
 **The missed protein.** Both resources identify a 57-residue domain in `A0A1Q1NL17`. The Pfam interval extends from residue 32 to 88. The profile returned 16.1 bits and E = 0.000110. The cutoff was 0.000097. Raising it after seeing this protein would use the test set to tune the classifier. We kept the original decision and examined the same protein again in the full search.
 
 <details>
-<summary>Scoring conventions, worked metrics and 95% confidence intervals</summary>
+<summary>Uncertainty in test performance</summary>
 
-A query with no reported hit received an infinite E-value for classification and a tied ranking score of −300. Other hits were ranked by −log₁₀(E). Reported zero E-values were replaced with the smallest positive floating-point value before taking the logarithm.
-
-For the test set, sensitivity is 100 / (100 + 1), specificity is 101 / (101 + 0), and accuracy is (100 + 101) / 202. Exact two-sided binomial intervals show how much uncertainty remains with this sample size.
+**Table 9a. Exact two-sided binomial intervals for the test set**
 
 | Test measure | Observed | Estimate | 95% interval |
 |---|---:|---:|---:|
@@ -345,28 +343,28 @@ For the test set, sensitivity is 100 / (100 + 1), specificity is 101 / (101 + 0)
 | Specificity | 101/101 | 100% | 96.41–100% |
 | Precision | 100/100 | 100% | 96.38–100% |
 
-The test had equal numbers of positives and negatives by design. Database-wide precision depends on the frequency of the family. Related proteins can also reduce the effective number of independent observations.
+Zero false positives among 101 negatives still leaves uncertainty about performance on future data. In particular, precision on a balanced test set need not transfer to a database where positives are rare. Close relatives may also reduce the effective number of independent observations.
 
 </details>
 
-### 5.2 Check for overlap and close relatives
+#### Independence of the test proteins
 
-An accession identifies a protein record. Different records can still contain very similar domains. We therefore checked both record overlap and similarity between the actual domain sequences.
+**Could the high scores reflect overlap with training?** No accession was shared between validation and test or between the benchmark and PDB-linked training records. We then compared each positive protein’s PF00014 intervals with the 31 domains used by seed 200. We searched for exact domain matches and for close matches satisfying the identity and coverage thresholds from Section 2.2.
 
-No accession was shared between validation and test or between the benchmark and PDB-linked training records. We then compared each positive protein’s PF00014 intervals with the 31 domains used by seed 200.
+**Table 10. Similarity of benchmark positives to the selected training domains**
 
 | Positive proteins | Examined | Exact domain match to training | ≥90% identity and ≥80% coverage to training | Median nearest identity |
 |---|---:|---:|---:|---:|
 | Validation | 235 | 0 | 15 | 61.70% |
 | Test | 101 | 0 | 10 | 64.44% |
 
-Among 35,217 validation–test domain comparisons, 325 met the high-similarity rule and 18 were exact domain pairs. These counts refer to pairs, so one protein may contribute more than once. The test measures transfer to distinct accessions in a family containing close relatives. A harder test of remote homology would keep entire similarity clusters together when splitting the data. This audit left the chosen model and test membership unchanged.
+No positive protein contained an exact training-domain match. However, 10 test positives and 15 validation positives had a close training relative. The accession exclusions therefore prevented direct record reuse while retaining some homologous sequences.
 
-## 6. Swiss-Prot scan
+Across validation and test, 325 of 35,217 domain pairs met the high-similarity criterion, including 18 exact pairs. These are pairs of domains, so one protein may contribute more than once. **The test establishes performance on distinct protein records.** Estimating transfer to distant relatives would require splitting entire homology clusters together.
 
-**Goal.** Apply the frozen model to the complete reviewed database, locate individual domains and explain disagreement with existing annotations. This search includes proteins used earlier in the project. Its counts describe database coverage, while Section 5 provides the held-out performance estimate.
+### 3.3 Swiss-Prot annotation and error analysis
 
-### 6.1 Count proteins and domain copies separately
+**What did the selected profile find when applied to all reviewed proteins?** We kept the model and sequence threshold fixed and searched the complete Swiss-Prot snapshot, including fragments and records excluded from the benchmark. The full scan included proteins used in training and evaluation, so its counts measure database coverage.
 
 We searched **576,073 sequences containing 209,202,719 residues**. HMMER produces a score for the complete sequence and separate scores for the regions aligned to the model. We saved both outputs and applied the following rules in order.
 
@@ -375,6 +373,8 @@ We searched **576,073 sequences containing 209,202,719 residues**. HMMER produce
 3. **Resolve competing regions.** We prioritized the higher domain bit score, breaking ties by the smaller independent E-value. We discarded a lower-ranked region if it overlapped a retained one by at least half the shorter interval. This prevents two alternative alignments from counting as separate copies of the same domain.
 4. **Check coordinates.** Across the 475 accepted intervals, no pair within a protein overlapped in the final output.
 
+**Table 11. Protein detections and domain counts in the reviewed database**
+
 | Evidence source | Positive proteins | Domain intervals |
 |---|---:|---:|
 | Selected profile HMM | **394** | **475** |
@@ -382,13 +382,13 @@ We searched **576,073 sequences containing 209,202,719 residues**. HMMER produce
 | Pfam PF00014 | 397 | 484 |
 | Positive in both annotation resources | 387 | 474 Pfam intervals on those proteins |
 
-**Where the 394 calls came from.** The profile recovered 384 of the 387 concordant positives and ten of the 18 disputed proteins. It called none of the 575,668 concordant negatives positive. Similar totals across methods can conceal disagreements about individual proteins, copies and boundaries.
+The profile recovered 384 of the 387 concordant positives and ten of the 18 disputed entries. These groups account for all 394 protein calls. None of the 575,668 concordant negatives passed. The totals resemble the annotation counts, but similar totals can conceal differences in individual accessions and domain boundaries.
 
-**Why 475 exceeds 394.** We found one accepted interval in 344 proteins and at least two in 49 proteins. One more protein passed the sequence threshold without any region passing the separate domain threshold. A sequence can accumulate evidence across several weak regions. This accounts for all 394 proteins. Figure S2 reconciles every copy count, and Figure S5 shows the two largest repeat architectures.
+#### False positives, false negatives and disputed labels
 
-### 6.2 Examine misses and disputed annotations
+**Which proteins account for the differences?** We reviewed disagreements at accession level. A call against a concordant negative would count as a false positive. No such case occurred. We examined the three false negatives separately from the 18 proteins for which the two annotation sources already disagreed.
 
-We inspected each concordant positive missed by the full search. The bit score describes the strength of the sequence match, while the E-value also reflects the size of the search.
+**Table 12. Concordant positives missed in the full Swiss-Prot search**
 
 | Accession | Earlier role | Bit score | Full-scan E | Annotated lengths, UniProt / Pfam | Interpretation |
 |---|---|---:|---:|---|---|
@@ -396,22 +396,19 @@ We inspected each concordant positive missed by the full search. The bit score d
 | `D3GGZ8` | Validation | No hit | No hit | 71 / 39 aa | The two resources differ substantially on the extent of the domain |
 | `O62247` | Outside the benchmark | 17.5 | 0.12 | 50 / 50 aa | Agreement on interval length coexists with weak profile support |
 
-The validation miss had no reported alignment. Changing a finite threshold on that result table cannot recover it. The other two proteins had reported alignments, so their calls depend on score calibration. Reviewing sequence coverage, missing residues and domain boundaries would help distinguish distant homologs from annotation problems.
+The two reported alignments were too weak to pass the cutoff. The third protein, D3GGZ8, produced no reported alignment and has substantially different annotated lengths. It is a priority for boundary inspection. Simply changing a cutoff on the saved hit table cannot recover a missing alignment.
 
-<img width="5734" height="2584" alt="figure9_test_and_discordant_bitscores" src="https://github.com/user-attachments/assets/2c47d286-321e-4b86-ac9d-86f8b186507a" />
+![Test scores and the 18 disputed annotations](https://github.com/user-attachments/assets/2c47d286-321e-4b86-ac9d-86f8b186507a)
 
+**Figure 13. Test scores and the 18 disputed annotations.** The left histogram shows reported bit scores with no-hit counts alongside. The middle panel compares the three calls by accession. The right panel places the same disputed proteins on the E-value scale and marks the decision threshold. All ten Pfam-only proteins passed the profile cutoff, while all eight UniProt-only proteins failed. We kept both groups separate from confirmed benchmark errors.
 
-> Test scores and the 18 disputed accessions
+Seven of the ten Pfam-only entries were annotated as fragments. This helps explain why the full search reveals cases missing from the full-length benchmark. PF00014 also guided the choice of training structures. Agreement with Pfam is therefore useful evidence for review, with some shared dependence on the same annotation system.
 
-<!-- Figure 9 | figure9_test_and_discordant_bitscores.png | Notebook cell 38 (zero-based) -->
+#### Effect of database size
 
-The left histogram shows reported bit scores and separately lists queries with no hit. The middle panel aligns the UniProt, Pfam and HMM decisions for each disputed accession. The right panel shows sequence E-values, with a separate position for absent matches. The cutoff line belongs on this E-value scale.
+**Why did a 16.1-bit match have two different E-values?** The same sequence, `A0A1Q1NL17`, gave E = 0.00011 against 202 test proteins and E = 0.32 against all 576,073 sequences. A larger database offers more opportunities for chance matches. To isolate that effect, we repeated the searches with the effective number of targets fixed at the validation size (`-Z 470`).
 
-**Interpretation.** The profile accepted all ten Pfam-only entries and rejected all eight UniProt-only entries. Seven of the ten Pfam-only entries were fragments. The full scan included them even though the benchmark excluded fragments. PF00014 also guided the selection of structural inputs, so its agreement with the HMM is not independent confirmation of biological function.
-
-### 6.3 Test the effect of database size
-
-The effective number of targets, *Z*, changes the expected number of chance matches. A fixed numerical E-value cutoff can therefore correspond to different score requirements in searches of different sizes. We repeated the searches with `-Z 470`, matching the validation search space, to measure the effect without changing the primary analysis.
+**Table 13. Sensitivity of protein calls to the effective search size**
 
 | Search | Native Z | Reported targets | Original calls | Calls with Z fixed at 470 | Change |
 |---|---:|---:|---:|---:|---:|
@@ -419,13 +416,34 @@ The effective number of targets, *Z*, changes the expected number of chance matc
 | Test | 202 | 101 | 100 | 100 | 0 |
 | Swiss-Prot | 576,073 | 413 | **394** | 401 | +7 |
 
-For `A0A1Q1NL17` the same 16.1-bit match yielded E = 0.00011 in the test set and E = 0.32 in Swiss-Prot. The sequence stayed the same. The larger search offered many more opportunities for a chance match.
+The validation and test calls were unchanged. In Swiss-Prot, fixing Z added seven positives. Rescaling the rounded values in the saved tables gave 400 positives, whereas the direct fixed-Z search gave 401. The one-protein difference shows how rounding can affect a borderline match.
 
-Rescaling the rounded values printed by HMMER gave 400 positives. The direct fixed-Z run gave 401, showing that rounding can affect a borderline decision. We report **394** as the primary result because the original protocol used each database’s native size. The extra seven calls measure sensitivity to that choice.
+**Outcome.** We retained **394 positive proteins** as the primary result because the original protocol used each search’s native database size. The 401-protein result measures sensitivity to a different choice of search size. All domain counts below use the original 394 calls.
 
-### 6.4 Compare taxonomic groups
+### 3.4 Domain architecture and taxonomic distribution
 
-Every searched accession mapped to a taxonomy record, with no organism-ID discrepancies. To distinguish a large collection from a high frequency of matches, we divided positive proteins by all reviewed proteins in each phylum and multiplied by 10,000. The table includes the six phyla with at least one positive call.
+**How do 394 positive proteins account for 475 intervals?** We grouped the accepted coordinates by accession and counted each protein once. Multiplying the number of proteins in each group by its copy count gives that group’s contribution to the interval total.
+
+**Table 14. Accepted Kunitz copies per sequence-positive protein**
+
+| Copies per protein | 0 | 1 | 2 | 3 | 4 | 5 | 11 | 12 | Total |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Proteins | 1 | 344 | 36 | 9 | 1 | 1 | 1 | 1 | **394** |
+| Domain contribution | 0 | 344 | 72 | 27 | 4 | 5 | 11 | 12 | **475** |
+
+Most positive proteins had a single accepted interval (344/394, 87.3%). The 49 proteins with two or more intervals contributed 131 copies. One protein passed the sequence threshold without an individually significant region. This can happen when the complete sequence accumulates evidence from several weak matches. The zero-copy column retains that sequence-level decision.
+
+We inspected the two highest-copy proteins to see whether the apparent repeats represented separate regions and whether the reference annotations placed them in comparable positions.
+
+![Tandem Kunitz repeats in O76840 and Q868Z9](https://github.com/user-attachments/assets/54f8930a-f174-497a-a0a8-b1f88b557526)
+
+**Figure 14. Tandem Kunitz repeats in O76840 and Q868Z9.** The green, blue and orange tracks show HMM predictions, Pfam matches and UniProt features on the same one-based coordinates. Eleven HMM intervals in O76840 extend from the start of the first match at residue 1,089 to the end of the last at 1,964. Twelve intervals in Q868Z9 span residues 1,612–2,372. Separate blocks recur at similar positions across the three tracks. The two proteins contribute 23 domains, with small differences in the reported endpoints.
+
+#### Distribution across phyla
+
+**Which groups contain the most matches, and where are matches most frequent?** A phylum with more reviewed sequences has more opportunities to contribute positive proteins. We matched every FASTA accession to its taxonomy record and found no organism-ID discrepancies. We then divided each phylum’s number of positive proteins by all reviewed proteins searched in that phylum and multiplied by 10,000.
+
+**Table 15. Phyla with at least one HMM-positive protein**
 
 | Phylum | Reviewed proteins | Positive proteins | Per 10,000 | Accepted domains |
 |---|---:|---:|---:|---:|
@@ -436,42 +454,65 @@ Every searched accession mapped to a taxonomy record, with no organism-ID discre
 | Chordata | 87,350 | 223 | 25.53 | 259 |
 | Nematoda | 5,409 | 4 | 7.40 | 17 |
 
-<img width="4234" height="1534" alt="figure4_taxonomy_and_domain_architecture" src="https://github.com/user-attachments/assets/6ce72156-02ea-4df3-9da0-0172098b2ac9" />
+The six rows account for all 394 proteins and 475 domains. Other phyla contributed no positive calls in this snapshot. Copy counts and protein counts can differ substantially even within a small group. For example, four nematode proteins contributed 17 domains.
 
+![Absolute counts and detection rates by phylum](https://github.com/user-attachments/assets/6ce72156-02ea-4df3-9da0-0172098b2ac9)
 
-> Absolute counts and within-phylum rates
+**Figure 15. Absolute counts and detection rates by phylum.** The left panel counts unique positive proteins. The right panel keeps the same phylum order and adjusts for the number of reviewed entries. Chordata contributes the largest count, 223 of 87,350 entries (0.26%). Cnidaria has the highest rate, 57 of 706 entries (8.07%). The two rankings answer different questions about sample size and frequency.
 
-<!-- Figure 4 | figure4_taxonomy_and_domain_architecture.png | Notebook cell 42 (zero-based) -->
+**Outcome.** Most detected proteins carried a single accepted copy, although the long repeat arrays contribute substantially to the interval total. The phylum rates describe this collection of reviewed proteins. Uneven sampling and annotation effort limit extrapolation to natural populations.
 
-The left panel counts unique positive proteins. The right panel uses the same phylum order and divides by the number of reviewed entries in each group. Chordata contributes 223 calls, whereas Cnidaria contributes 57.
+### 3.5 Limitations and possible refinements
 
-**Interpretation.** Cnidaria has the highest rate because 57 of 706 entries are positive, about 8.07%. Chordata has more positive proteins but only 223 of 87,350 entries, about 0.26%. These rates describe the composition of this Swiss-Prot snapshot. Uneven sampling and annotation effort limit conclusions about prevalence in nature.
+**Which parts of the result are most sensitive to the design of the experiment?** The held-out test supports recognition of the family in distinct protein records. Three observations limit a broader claim. Some test proteins have close relatives in training, a fixed E-value depends on the size of the search, and the same family annotation informed several stages of the analysis.
 
-## 7. Discussion
-
-The strongest structural observation is that among the 39 retained representatives, the median sequence identity was 39.22% and the median pairwise mean TM-score was 0.831. The fold therefore supplied useful landmarks across variable sequences. The sequence logo and the profile parameters point to the same biological explanation. Some positions strongly constrain the scaffold, while others can accommodate substitutions and changes in loop length.
-
-The strongest predictive result is **100 of 101 held-out positives detected, with no observed false positives among 101 negatives**. The single miss shows why a strong ranking can still lead to a threshold-dependent error. The database search extends this result to a description of where the family occurs and how often it repeats.
-
-### What limits the conclusions?
+**Table 16. Evidence needed to assess generalization and domain boundaries**
 
 | Limitation | Why it matters | A useful follow-up |
 |---|---|---|
 | Shared dependence on Pfam | PF00014 informed both structural selection and reference labeling | Review disputed proteins with independent structural or experimental evidence |
 | Similar domains across splits | Distinct accessions can contain identical or closely related domains | Hold out entire homology clusters and test transfer to remote relatives |
-| No sequence-only training control | The results show how this pipeline performed, but cannot isolate the effect of structural alignment | Build a sequence-only profile from the same training domains and compare it on the same split |
+| No sequence-only training control | We could not isolate the contribution of structural alignment | Build a sequence-only profile from the same training domains and compare it on the same split |
 | Protein-level threshold | Correct protein calls can coexist with uncertain interval boundaries or copy numbers | Evaluate predicted intervals against independently curated coordinates |
 | Search-space dependence | Seven additional Swiss-Prot proteins passed when Z was fixed to the validation size | Prespecify the target search size or calibrate a bit-score rule for future searches |
 
-### Conclusion
+A useful next experiment would keep sequence-similarity clusters intact when dividing proteins, then compare structure-guided and sequence-only profiles on exactly those held-out clusters. This would test the contribution of the alignment method separately from the effect of close relatives. Any new cutoff should be selected on validation data before scoring the new test set.
 
-The structure-guided profile detected the family reliably in this curated test and identified **394 Swiss-Prot proteins and 475 nonoverlapping intervals** under the primary protocol. The three missed proteins and the boundaries of tandem repeats are the most informative cases for follow-up. Identifying the fold provides a basis for functional investigation, while confirming inhibitory activity requires additional evidence.
+### 3.6 Reproducibility checks
 
-## 8. Reproducibility
+**Can the reported decisions be traced to the saved run?** We compared the analysis against its archived outputs. All 38 checks passed. These checks establish agreement with the recorded run, while the held-out test measures predictive performance.
 
-**Goal.** Make it possible to trace every result to the accompanying notebook, identify which inputs were fixed and check whether a later run reproduces the same decisions.
+<details>
+<summary>Verification of the saved models, datasets and results</summary>
 
-The analysis was run in `Kunitz_Profile_HMM_Colab_revised.ipynb`. The saved outputs can be inspected without rerunning the searches. Cell numbers below start at zero and refer to that version. The analysis creates its working files during execution.
+**Table 17. Consistency checks on the archived analysis**
+
+| Check group | Number | What agreement establishes |
+|---|---:|---|
+| Key selections and counts | 6 | The main choices and totals match the recorded run |
+| Validation measures | 13 | The saved validation results are reproduced |
+| Test measures | 13 | The saved test results are reproduced |
+| Benchmark membership | 1 | Accessions, class labels and split assignments match |
+| Model hashes | 5 | All five HMM files match the stored versions byte for byte |
+| **Total** | **38** | **All passed** |
+
+The six key values cover the selected seed, two validation thresholds, the representative count and the two full-scan totals. Each set of 13 measures includes the operating threshold and performance statistics. The membership check covers accession identities, labels and splits. The five hashes check the actual model files.
+
+The final ZIP contained 720 members, including the five models and 17 original notebook figure exports. The notebook verified the archive contents and checked the local and Drive copies against one another using SHA-256.
+
+</details>
+
+<details>
+<summary>Software, notebook execution and data reuse</summary>
+
+The saved run used Python 3.13.18, Biopython 1.88, PyHMMER 0.11.0, PyMOL Open Source 3.2.0a0.post5859 and US-align build 20261019. The setup cells check HMMER, NumPy, pandas, SciPy, scikit-learn, Matplotlib, Seaborn and Logomaker.
+
+1. Open `LAB1_Kunitz_Profile_HMM_Colab.ipynb` using the Colab link at the top. The stored outputs can be inspected without rerunning the full analysis. Cell indices below start at zero.
+2. For a fresh run, start with a clean runtime and disable the Drive data cache. A live download can produce different counts because the databases change. For an exact replay using the saved archive, place `Kunitz_Profile_HMM_results.zip` at the root of My Drive and enable `SAVE_RESULTS_TO_DRIVE` and `USE_DRIVE_DATA_CACHE`.
+3. Follow the executable notebook in cell order. It prepares some independent datasets in advance and generates several figures after scoring. The accessions and thresholds determine which observations enter each evaluation.
+4. Inspect the consistency table, prediction counts and archive summary. The optional download cells are commented out. Each follows its corresponding figure-producing cell, so individual figures can be retrieved without changing the analysis.
+
+**Table 17a. Notebook cells associated with each stage of the HMM analysis**
 
 | Notebook cells | Operation | What to inspect |
 |---|---|---|
@@ -483,30 +524,7 @@ The analysis was run in `Kunitz_Profile_HMM_Colab_revised.ipynb`. The saved outp
 | 41–47 | Audit search size and homology, inspect taxonomy, model parameters and structures | Fixed-Z diagnostic, related pairs, profile and structural figures, consistency checks |
 | 50–52 | Generate the report, summarize the analysis and verify the archive | Final counts, figure inventory, model membership and integrity checks |
 
-### How the saved run was checked
-
-All **38 consistency checks** agreed with the saved analysis. They answer a reproducibility question. The test set and the sensitivity analyses answer the separate question of how well the method works.
-
-| Check group | Number | What agreement establishes |
-|---|---:|---|
-| Key selections and counts | 6 | The main choices and totals match the recorded run |
-| Validation measures | 13 | The saved validation results are reproduced |
-| Test measures | 13 | The saved test results are reproduced |
-| Benchmark membership | 1 | Accessions, class labels and split assignments match |
-| Model hashes | 5 | All five HMM files match the stored versions byte for byte |
-| **Total** | **38** | **All passed** |
-
-The final archive check separately verified the ZIP contents and integrity. The saved bundle contained 720 members, including five profiles and 17 report figures. When the archive was copied to Drive, the notebook compared the local and copied SHA-256 hashes.
-
-<details>
-<summary>Environment, execution order and reuse of saved data</summary>
-
-The saved run used Python 3.13.18, Biopython 1.88, PyHMMER 0.11.0, PyMOL Open Source 3.2.0a0.post5859 and US-align build 20261019. The setup cells check HMMER, NumPy, pandas, SciPy, scikit-learn, Matplotlib, Seaborn and Logomaker.
-
-1. Open the revised notebook in Google Colab. Run the setup and configuration cells before the dependent sections. Check the two seed settings in Section 4 and the data snapshot date.
-2. For a fresh run, start with a clean runtime and disable the Drive data cache. A live download can produce different counts because the databases change. For an exact replay using the saved archive, place `Kunitz_Profile_HMM_results.zip` at the root of My Drive and enable `SAVE_RESULTS_TO_DRIVE` and `USE_DRIVE_DATA_CACHE`.
-3. Follow the cell order above. The stored model alignments are checked against their expected sampled records.
-4. Inspect the consistency table, prediction counts and archive summary. The optional download cells are commented out. Each follows its corresponding figure-producing cell, so individual figures can be retrieved without changing the analysis.
+The benchmark is prepared before the five profiles are fitted, so each candidate sees the same validation proteins. The plotting and audit cells read the saved decisions without selecting a replacement model.
 
 </details>
 
@@ -531,85 +549,11 @@ The search commands export scores for downstream processing. Applying the frozen
 
 </details>
 
-## Supplementary figures
+## 4. Conclusions
 
-### Figure S1
+**Can a structure-guided profile recognize Kunitz domains in full-length proteins?** In this benchmark, the selected profile detected **100 of 101 positives** and rejected **all 101 negatives**. The conserved core provided useful alignment landmarks even though sequence identity varied substantially among representatives.
 
-<img width="5358" height="1960" alt="supp_redundancy_assignments_coverage" src="https://github.com/user-attachments/assets/18e55a10-05f8-43f6-9569-cb049c22a3b0" />
-
-
-> Representative group sizes and the joint redundancy rule
-
-<!-- Figure S1 | supp_redundancy_assignments_coverage.png | Notebook cell 24 (zero-based) -->
-
-The largest group, represented by 8PTI, contained 171 of the 324 fragments. Sixteen groups were singletons and the median group had two members. The middle panel uses density bins for the original pairs, while the right panel shows individual retained pairs. The outlined region marks the joint identity and coverage criteria.
-
-**Interpretation.** Seventeen retained pairs reached 90% identity by local alignment over short stretches. None also covered 80% of the shorter domain. This explains why a high local identity can remain after a correctly applied two-part filter.
-
-### Figure S2
-
-<img width="2400" height="1200" alt="supp_domain_multiplicity" src="https://github.com/user-attachments/assets/4a12e32c-ee47-4341-b0da-85641f3c1c0c" />
-
-
-> Number of accepted domains per positive protein
-
-<!-- Figure S2 | supp_domain_multiplicity.png | Notebook cell 42 (zero-based) -->
-
-Each bar counts proteins with a given number of accepted intervals. The table shows how multiplying each copy count by its number of proteins recovers the total number of intervals.
-
-**Interpretation.** A single accepted copy was most common, accounting for 344 of 394 proteins (87.3%). The 49 proteins with multiple intervals contribute 131 domains. The zero-copy bar preserves the one sequence-positive protein without an individually significant region.
-
-| Copies per protein | 0 | 1 | 2 | 3 | 4 | 5 | 11 | 12 | Total |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Proteins | 1 | 344 | 36 | 9 | 1 | 1 | 1 | 1 | **394** |
-| Domain contribution | 0 | 344 | 72 | 27 | 4 | 5 | 11 | 12 | **475** |
-
-### Figure S3
-
-<img width="4234" height="2734" alt="figure12_five_seed_hmm_statistics" src="https://github.com/user-attachments/assets/39ea1eeb-2768-4ade-9243-5312a0574fd7" />
-
-
-> How the five learned profiles differ
-
-<!-- Figure S3 | figure12_five_seed_hmm_statistics.png | Notebook cell 42 (zero-based) -->
-
-The orange bars identify seed 200. All models used 31 sequences and produced 53 match states. Effective sequence count reflects how the model accounts for related inputs. Match-state KL measures positional information against background, while composition KL summarizes the overall amino-acid mixture. Entropy and divergence are reported in bits.
-
-**Interpretation.** The mean relative entropies all round to 1.05 bits. The selected model had the smallest effective sequence count, yet it recovered one additional validation positive. Similar global summaries can coexist with meaningful differences at individual positions. Selection used validation MCC.
-
-| Seed | Effective sequences | Mean Shannon entropy | Mean match-state KL | Composition KL |
-|---:|---:|---:|---:|---:|
-| 0 | 2.7965 | 3.3299 | 1.0475 | 0.19 |
-| 50 | 2.9176 | 3.3334 | 1.0469 | 0.19 |
-| 100 | 2.9327 | 3.3404 | 1.0463 | 0.19 |
-| 150 | 2.8798 | 3.3421 | 1.0462 | 0.20 |
-| **200** | **2.5770** | **3.3354** | **1.0461** | **0.19** |
-
-### Figure S4
-
-<img width="3934" height="2434" alt="supp_threshold_all_metrics" src="https://github.com/user-attachments/assets/ea40593b-04f8-421a-b9bc-05c19ad450b7" />
-
-
-> Validation performance across the full threshold grid
-
-<!-- Figure S4 | supp_threshold_all_metrics.png | Notebook cell 34 (zero-based) -->
-
-The four panels track MCC, F1, false positives and false negatives as the E-value cutoff moves from 10⁻¹² to 10³. Each line keeps the same training subset while varying the decision rule.
-
-**Interpretation.** False positives remained at zero throughout the displayed grid. The changes in MCC and F1 came from recovering additional positive proteins. Seed 200 reached one false negative. That protein had no reported hit, so a more permissive cutoff on these saved scores could not recover it.
-
-### Figure S5
-
-<img width="4534" height="1834" alt="supp_multidomain_architecture" src="https://github.com/user-attachments/assets/54f8930a-f174-497a-a0a8-b1f88b557526" />
-
-
-> Domain boundaries in the two highest-copy proteins
-
-<!-- Figure S5 | supp_multidomain_architecture.png | Notebook cell 42 (zero-based) -->
-
-The tracks compare HMM predictions, Pfam intervals and UniProt features along one-based protein coordinates. The 11 HMM intervals in O76840 span residues 1,089–1,964 of 2,167. The 12 intervals in Q868Z9 span residues 1,612–2,372 of 2,898. Each span runs from the beginning of the first hit to the end of the last.
-
-**Interpretation.** The separate intervals form repeated units in similar regions across the three tracks. Small endpoint differences remain even when the resources agree about the broad architecture. These two proteins contribute 23 domains to the scan while contributing only two positive protein calls.
+The Swiss-Prot search identified **394 proteins and 475 nonoverlapping domain intervals**. Repeated domains explain why these totals differ. The borderline test miss and the seven additional calls in the fixed-size diagnostic show why the search space belongs in any interpretation of the cutoff. The clearest next tests concern distant relatives and the accuracy of domain boundaries.
 
 ## References
 
@@ -618,37 +562,33 @@ The tracks compare HMM predictions, Pfam intervals and UniProt features along on
 3. Paysan-Lafosse T et al. (2025). The Pfam protein families database: embracing AI/ML. *Nucleic Acids Research* 53, D523–D534. See the PF00014 family entry.
 4. Zhang C, Shine M, Pyle AM, Zhang Y (2022). US-align: universal structure alignments of proteins, nucleic acids and macromolecular complexes. *Nature Methods* 19, 1109–1115.
 5. Eddy SR (2011). Accelerated profile HMM searches. *PLoS Computational Biology* 7, e1002195. See the HMMER user guide.
-6. Laboratory 1 course brief, `7-ProjectIntro.pdf`. Slides 14–20 describe the structure-guided profile HMM workflow and slides 21–24 cover scientific reporting.
+6. Capriotti E. *Project Description*. Laboratory of Bioinformatics I, Module 2, University of Bologna. Course slides 2–24.
 
 ---
 
-## Separate exercise comparing BLASTP and the profile HMM
+## Additional Program
 
-*Laboratory 1 · Slide 26 · Notebook cells 40, 48 and 49*
+### Human-reference BLASTP screening for Kunitz domains
 
-This exercise uses the completed HMM results as a fixed baseline. It has its own human reference, validation threshold and evaluation groups. Nothing in this exercise changes the HMM training set, selected seed or Swiss-Prot predictions.
+**Can similarity to human Kunitz domains identify the family in nonhuman proteins?** In the separate exercise from slide 26, we used BLASTP to find local similarity to individual human domain sequences. We compared it with the previously selected HMM, which represents residue preferences across an alignment. The HMM predictions and threshold remained fixed throughout.
 
-**Goal.** Determine how well human Kunitz domains recognize the family in nonhuman proteins, then screen the remaining Swiss-Prot entries with that same reference. BLASTP finds local similarity to an individual reference sequence. The HMM combines evidence from the residue preferences and gap patterns of an entire alignment.
+#### A. Human reference and balanced evaluation panel
 
-We used three groups because the exercise contains three different questions.
+**Which sequences belong in the reference, and which should remain available for testing?** We separated the 387 proteins annotated by both resources into **18 human proteins** (taxonomy ID 9606) and **369 nonhuman proteins**. All 369 nonhuman positives belonged to the exercise panel.
 
-| Group | Size | Question it answers |
-|---|---:|---|
-| Shared nonhuman test | 195 | Which method classified the same unseen proteins correctly? |
-| Complete balanced panel | 738 | How many of all eligible nonhuman positives did BLASTP recover alongside an equal number of negatives? |
-| Swiss-Prot remainder | 575,317 | Which other proteins passed the fixed BLASTP threshold? |
+We excluded every benchmark accession from the human reference to prevent a query from matching itself. We extracted valid PF00014 intervals of 35–90 residues and used `makeblastdb` to build a target database of **17 domains from 9 human proteins**. The sequences matched the reference FASTA when checked with `blastdbcmd`. No benchmark accession occurred in the reference.
 
-### A. Construct and freeze the human reference
+To sample the negative class reproducibly, we replayed the original shuffle, verified that its first 336 eligible negatives matched the original benchmark, and took the next 33. The resulting panel comprised **369 positive and 369 negative proteins**. We reserved all 738 accessions for exclusion from the subsequent database screen.
 
-Of the 387 concordant positives, 18 were human (taxonomy ID 9606) and 369 were nonhuman. We excluded all benchmark accessions from the reference to prevent a query from matching itself. We extracted the PF00014 intervals from the remaining human records, checked their boundaries and retained domains of 35–90 residues. The database contained **17 domains from 9 human proteins**. The accession audit confirmed zero overlap between the benchmark and the reference. We verified its sequences against the reference FASTA with `blastdbcmd`.
+#### B. Calibration and matched test
 
-We used full-length proteins as queries and kept the same small human-domain database as the target. This isolates the local family signal from unrelated regions of the human reference proteins and keeps the target database constant across the BLASTP searches.
+**How can the two methods be compared fairly?** We compared decisions on the same nonhuman test proteins, with each threshold selected using validation records. BLASTP used full-length queries against the fixed human-domain database. Keeping the database unchanged held the target search space constant across searches.
 
 We retained one target per query with `-max_target_seqs 1`, allowed reporting up to E = 1,000 and selected the smallest reported E-value, breaking ties by higher bit score. A query with no alignment received a negative call. After excluding human queries, 650 benchmark proteins remained. We selected **BLASTP E ≤ 1.3 × 10⁻⁵** by maximizing MCC on the 455 nonhuman validation proteins and kept it fixed thereafter.
 
-### B. Compare the methods on the same 195 test proteins
-
 We restricted the existing HMM test predictions to the 98 positive and 97 negative nonhuman accessions. We compared them with BLASTP predictions for exactly those records. Each method retained its own validation-selected threshold because the scoring systems and search spaces differ.
+
+**Table A1. Independent comparison on the same 195 nonhuman test proteins**
 
 | Measure | Profile HMM | Human-reference BLASTP |
 |---|---:|---:|
@@ -663,13 +603,13 @@ We restricted the existing HMM test predictions to the 98 positive and 97 negati
 | ROC-AUC | 1.0000 | 1.0000 |
 | Average precision | 1.0000 | 1.0000 |
 
-**The difference was one protein.** BLASTP correctly classified the positive that fell just above the HMM threshold. Both methods ranked every positive above every negative. The difference at the chosen operating points is too small to establish which method will perform better on distant homologs or another release.
+Both methods rejected all 97 negatives and ranked every positive above every negative. BLASTP detected 98 of 98 positives and the HMM detected 97. The difference was the same borderline protein, `A0A1Q1NL17`, that narrowly missed the HMM cutoff in the main study. One additional correct decision gives limited evidence for choosing between these methods in other populations.
 
-### C. Complete the balanced panel required by slide 26
+#### C. Coverage of the complete balanced panel
 
-The exercise includes all 369 nonhuman concordant positives. We replayed the original random shuffle, confirmed that the first 336 negatives matched the original benchmark and took the next 33 eligible negatives. This produced 369 negatives without changing the earlier split or thresholds.
+**Did the result extend to all 369 nonhuman positives?** We applied the frozen BLASTP rule across the full balanced panel, reusing the 650 existing scores and searching the 88 remaining proteins against the same human reference.
 
-We reused the 650 existing BLASTP scores and searched the remaining 88 proteins against the same reference. This avoided repeating identical searches and kept every decision traceable to the original calibration.
+**Table A2. BLASTP classifications across the 738 labeled proteins**
 
 | Reference class | BLASTP positive | BLASTP negative | Total |
 |---|---:|---:|---:|
@@ -677,13 +617,15 @@ We reused the 650 existing BLASTP scores and searched the remaining 88 proteins 
 | Random concordant negative | 0 | 369 | 369 |
 | **Total** | **368** | **370** | **738** |
 
-BLASTP detected 368/369 positives (99.73%) and rejected all 369 sampled negatives. This larger panel includes calibration records, so its result describes overall coverage. The 195-protein subset above provides the independent comparison. A miss outside that subset explains why the two results differ.
+BLASTP detected 368 of 369 positives (99.73%) and rejected all 369 sampled negatives. The missed positive was outside the smaller held-out group. This panel includes validation records, so it measures coverage of the requested collection. Table A1 is the independent comparison.
 
-### D. Screen the remainder of Swiss-Prot
+#### D. Prediction on the remaining Swiss-Prot sequences
 
-We removed the 18 human positives, the 369 nonhuman positives and the 369 sampled negatives. The 18 disagreements between annotation sources remained available for review. We checked that all exclusions were unique and that no reference or panel accession remained among the queries.
+**Which additional proteins passed after excluding the known positives and sampled negatives?** We removed all 18 human positives, including those not used as reference sequences, plus the 369 nonhuman positives and 369 sampled negatives. The 18 disputed annotations stayed in the search. We verified that the 756 excluded accessions were unique and disjoint from the remaining queries.
 
 **576,073 − 18 − 369 − 369 = 575,317 queries**
+
+**Table A3. BLASTP decisions for the remaining Swiss-Prot proteins**
 
 | Outcome | Proteins | Decision |
 |---|---:|---|
@@ -696,6 +638,8 @@ At the reporting ceiling, BLASTP returned alignments for 558,483 queries. Only 1
 
 We compared the BLASTP calls with the existing full-scan HMM calls **restricted to the same 575,317 accessions**. This avoids comparing 15 remainder candidates with 394 HMM calls from the entire database.
 
+**Table A4. Predictions by annotation group on the same remaining accessions**
+
 | Annotation group | Proteins in remainder | BLASTP positive | HMM positive |
 |---|---:|---:|---:|
 | Pfam only | 10 | 10 | 10 |
@@ -703,12 +647,12 @@ We compared the BLASTP calls with the existing full-scan HMM calls **restricted 
 | Neither resource | 575,299 | 1 | 0 |
 | **Total** | **575,317** | **15** | **10** |
 
-**What the five extra calls mean.** Both methods recovered the ten Pfam-only entries. BLASTP also flagged four proteins supported only by UniProt and one lacking either annotation. For that last case the next step would be to inspect the alignment length, coverage, cysteine pattern and domain boundaries. A significant local match alone cannot establish a newly discovered Kunitz domain.
+Both methods detected the ten Pfam-only entries. BLASTP found five additional candidates, four supported only by UniProt and one with neither annotation. The last case warrants inspection of alignment coverage, cysteine positions and domain boundaries. A significant local alignment alone cannot establish a newly discovered Kunitz domain.
 
 <details>
-<summary>Exercise methods, BLAST+ commands and checks</summary>
+<summary>BLAST+ commands, data checks and method reference</summary>
 
-Cell 40 constructs the reference and calibrates the cutoff. Cell 48 searches the remaining Swiss-Prot proteins. Cell 49 assembles the full balanced panel, reusing the earlier scores. We present the labeled panel first so the reader can assess known cases before interpreting the remaining queries.
+The exercise uses notebook cells 40, 48 and 49. All three use the same human reference and the threshold chosen on nonhuman validation proteins.
 
 ```bash
 makeblastdb -in alignments/human_kunitz_reference_domains.fasta \
@@ -729,6 +673,4 @@ The human intervals and part of the reference labeling both come from PF00014. A
 
 </details>
 
-### Exercise conclusion
-
-On the 195 shared test proteins, BLASTP classified **195/195** correctly and the HMM classified **194/195** correctly. Both rejected all 97 negatives. On the larger balanced panel, BLASTP recovered **368/369** positives. In the remaining database, **10 of the 15** BLASTP candidates also passed the HMM rule. The other five warrant individual review. The one-protein test advantage provides limited evidence for choosing between the methods in a different population.
+**Conclusion.** The human reference recognized all 98 positives in the independent comparison and 368 of 369 across the broader panel. Among the 575,317 remaining proteins, ten candidates were supported by both methods. The five additional BLASTP calls are the cases where further biological review would add the most information.
