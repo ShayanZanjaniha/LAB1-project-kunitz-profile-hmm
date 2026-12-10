@@ -70,7 +70,7 @@ We built the profiles from experimental structures, chose the model and cutoff o
 
 The two annotations agreed on 387 positives and 575,668 negatives. The remaining 18 proteins had support from just one annotation source, so we set them aside for individual review. Only 0.0672% of Swiss-Prot carried both positive labels. With such a rare family, predicting absence for every protein would give very high accuracy while missing every known positive. We therefore used equal numbers of positives and negatives to compare the models.
 
-**Structural training data.** We retrieved PDB records annotated with PF00014, mapped each annotated interval to its chains in the experimental structure and extracted the observed residues within the interval. This kept binding partners and unrelated domains out of the alignment. We recorded the chain identifiers, mutations and missing coordinates to track the origin of each fragment.
+**Structural training data.** We retrieved PDB records annotated with PF00014, mapped each annotated interval to its chains in the experimental structure and extracted the observed residues within the interval. This kept binding partners and unrelated domains out of the alignment. We recorded chain identifiers, missing coordinates and the PDB mutation count for each polymer entity. Fragments from mutated structures were retained whenever they met the same quality criteria as all other fragments.
 
 **Table 2. Selection of experimental Kunitz fragments**
 
@@ -628,6 +628,10 @@ We restricted the existing HMM calls to the same 575,317 accessions. This puts b
 | Neither resource | 575,299 | 1 | 0 |
 | **Total** | **575,317** | **15** | **10** |
 
-Both methods recovered the ten Pfam-only entries. BLASTP also selected four of the eight UniProt-only entries and one protein with neither annotation. The other four UniProt-only entries failed both rules. The single candidate without either annotation merits inspection of alignment coverage, cysteine positions and domain boundaries before assigning it to the family.
+Both methods recovered the ten Pfam-only entries. BLASTP also detected four of the eight UniProt-only proteins and one protein with neither Kunitz annotation. The four UniProt-only cases have conflicting reference labels. Under our benchmark definition, the fifth counts as a false positive because neither resource annotates a Kunitz domain.
 
-**Conclusion.** BLASTP with the fixed human reference detected one more positive than the profile HMM in the matched test. In the remaining Swiss-Prot screen the methods agreed on ten candidates, and BLASTP added five for review. Both the reference intervals and part of the labeling came from PF00014. Independent evidence would be needed to establish whether the five extra matches represent genuine Kunitz domains.
+**Basis for the fifth call.** Its best local alignment to one of the 17 human Kunitz domains met the fixed BLASTP cutoff (E ≤ 1.3 × 10⁻⁵). We assigned annotation groups after scoring. A short region of similarity can pass this threshold even when the evidence for a complete domain remains uncertain.
+
+**Proposed checks for all five candidates.** A follow-up would measure how much of the reference domain each alignment covers and compare the positions and spacing of the six conserved cysteines with the pattern in Figure 7. In mature BPTI these occur at residues 5, 14, 30, 38, 51 and 55. Allowing for insertions and deletions, a match spanning these sites would support the Kunitz fold more strongly than a short match to one motif. The sequence pattern alone cannot confirm the three disulfide bonds.
+
+**Conclusion.** BLASTP recovered one additional reference positive in the matched test (Table A1). The five additional calls in the wider screen (Table A4) remain candidates for review. Their number alone cannot establish greater sensitivity, especially because PF00014 contributed to both the human reference and the evaluation labels.
