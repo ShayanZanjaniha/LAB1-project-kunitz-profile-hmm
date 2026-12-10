@@ -40,7 +40,7 @@ The Kunitz/BPTI family includes small, disulfide-rich domains. In bovine pancrea
 <img width="3976" height="1590" alt="figure6_3tgi_trypsin_bpti_complex" src="https://github.com/user-attachments/assets/15ff9fea-7360-4c6d-b753-3e000c94dbe7" />
 
 
-> **[Insert Figure 6 here]** · How BPTI contacts trypsin
+> How BPTI contacts trypsin
 
 <!-- Figure 6 | figure6_3tgi_trypsin_bpti_complex.png | Notebook cell 44 (zero-based) -->
 
