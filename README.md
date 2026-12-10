@@ -80,7 +80,10 @@ We used proteins supported by both resources as reference positives and proteins
 
 Only **0.0672%** of the database had a positive label from both sources. A classifier calling every entry negative would therefore appear highly accurate on the concordant population. The balanced benchmark gives both classes equal weight. The full search then shows how the chosen rule behaves at database scale.
 
-> **[Insert Figure 1 here]** · Annotation agreement and structural quality
+<img width="4684" height="3184" alt="figure1_label_and_structure_quality" src="https://github.com/user-attachments/assets/6276caa9-b30b-4513-b760-80f7c73142ad" />
+
+
+> Annotation agreement and structural quality
 
 <!-- Figure 1 | figure1_label_and_structure_quality.png | Notebook cell 15 (zero-based) -->
 
@@ -110,7 +113,10 @@ A polymer entity describes a distinct molecular sequence within a PDB entry. A c
 
 The rise from 204 intervals to 327 fragments comes from mappings to multiple chains. The resolution histogram counts fragments, so different fragments may inherit the same experimental resolution. The 27 missing NMR values were excluded from numeric summaries and retained in the structural audit.
 
-> **[Insert Figure 7 here]** · From PDB records to five candidate profiles
+<img width="5734" height="2794" alt="figure7_pdb_filtering_funnel" src="https://github.com/user-attachments/assets/1a328cb6-f2c2-43d0-a4dc-8555cec53789" />
+
+
+> From PDB records to five candidate profiles
 
 <!-- Figure 7 | figure7_pdb_filtering_funnel.png | Notebook cell 22 (zero-based) -->
 
@@ -144,7 +150,10 @@ Every removed fragment had a qualifying representative. Replaying the procedure 
 
 We retained **39 of 324 fragments (12.0%)** while preserving 17 of the 18 mapped organism identifiers. The median length remained 53 residues. This makes a simple shift toward much shorter fragments an unlikely explanation for the lower median identity.
 
-> **[Insert Figure 12 here]** · Pairwise identity before and after filtering
+<img width="4234" height="3334" alt="figure_redundancy_reduction" src="https://github.com/user-attachments/assets/83f0b3fd-3d35-4c4b-9b21-6d764652ec03" />
+
+
+> Pairwise identity before and after filtering
 
 <!-- Figure 12 | figure_redundancy_reduction.png | Notebook cell 24 (zero-based) -->
 
@@ -166,15 +175,21 @@ We examined all 39 × 38 / 2 = **741 unique pairs** of representatives. US-align
 | Pairs with ≥80% coverage in both alignments | 703 of 741 | Subset used for the identity versus TM-score plot |
 | Spearman correlation in that subset | 0.067 | A weak monotonic relationship in this selected sample |
 
-> **[Insert Figure 8 here]** · Superposition of five representative structures
+<img width="1600" height="1152" alt="figure8_structural_seed_superposition" src="https://github.com/user-attachments/assets/f09f9b15-8da9-4b28-8d76-c34914726491" />
 
-<!-- Figure 8 | figure8_structural_seed_superposition.png | Notebook cell 44 (zero-based) -->
+
+> Superposition of five representative structures
+
+<!-- Figure 8 | ![Uploading figure8_structural_seed_superposition.png…]().png | Notebook cell 44 (zero-based) -->
 
 We clustered structures by average linkage using 1 − mean TM-score as the distance. We selected a central observed structure from each of five clusters and superposed their Cα atoms in PyMOL. The three reference disulfides mark the core. The largest visible deviations occur in exposed loops.
 
 **Interpretation.** The compact core supplies useful alignment landmarks while the loops tolerate variation. The five structures illustrate the range of shapes. They were selected for display independently of the five model-training subsets.
 
-> **[Insert Figure 10 here]** · Sequence identity, TM-score and RMSD
+<img width="4527" height="3946" alt="figure10_integrated_sequence_structure" src="https://github.com/user-attachments/assets/2f0c3150-723c-40f6-9e6a-afdd2b0f53af" />
+
+
+> Sequence identity, TM-score and RMSD
 
 <!-- Figure 10 | figure10_integrated_sequence_structure.png | Notebook cell 26 (zero-based) -->
 
@@ -182,7 +197,10 @@ The three matrices share the same structural clustering order. A pair can be fol
 
 **Interpretation.** Many pairs have moderate sequence identity and similar structures. The low rank correlation is consistent with considerable variation within an already selected fold. Pairs share domains and redundancy filtering has restricted the range of identities, so this observation cannot establish independence between sequence and structure.
 
-> **[Insert Figure 5 here]** · Residue conservation in the structural alignment
+<img width="9669" height="3369" alt="figure5_nonredundant_kunitz_sequence_logo" src="https://github.com/user-attachments/assets/4d8f70d4-8325-4bf8-9e8f-66c7375c914e" />
+
+
+> Residue conservation in the structural alignment
 
 <!-- Figure 5 | figure5_nonredundant_kunitz_sequence_logo.png | Notebook cell 42 (zero-based) -->
 
@@ -243,7 +261,10 @@ We evaluated zero, each observed finite validation E-value up to 1,000 and the c
 
 For tied maxima within a model, we chose the smallest cutoff. Across models, we ranked by MCC, then area under the ROC curve (ROC-AUC), then ascending seed number. **Seed 200 recovered one more validation positive with the same zero false positives.** This small advantage determined the choice. We fixed the model and `E ≤ 0.000097` before evaluating the test set.
 
-> **[Insert Figure 3 here]** · How the validation threshold changes the result
+<img width="3934" height="1444" alt="figure3_seed_threshold_sensitivity" src="https://github.com/user-attachments/assets/994693a6-6c64-44cb-837a-eae1a69f29bf" />
+
+
+> How the validation threshold changes the result
 
 <!-- Figure 3 | figure3_seed_threshold_sensitivity.png | Notebook cell 34 (zero-based) -->
 
@@ -255,7 +276,10 @@ Each curve follows one profile as the cutoff becomes more permissive. A step occ
 
 We read the fitted profile directly with PyHMMER. Unlike the logo of all 39 representatives in Figure 5, this analysis describes the actual probabilities learned from the 31 selected domains.
 
-> **[Insert Figure 11 here]** · Profile logo, emissions, transitions and information
+<img width="5134" height="6034" alt="figure11_selected_hmm_parameter_heatmaps" src="https://github.com/user-attachments/assets/9a652c96-ba6b-43a5-9a44-0c5f6fe53766" />
+
+
+> Profile logo, emissions, transitions and information
 
 <!-- Figure 11 | figure11_selected_hmm_parameter_heatmaps.png | Notebook cell 42 (zero-based) -->
 
@@ -295,7 +319,10 @@ We searched the 202 test proteins with the selected profile. We joined the searc
 | ROC-AUC | 0.9979 | 1.0000 | How well scores separate the classes across cutoffs |
 | Average precision | 0.9979 | 1.0000 | Precision summarized over changes in recall |
 
-> **[Insert Figure 2 here]** · ROC and precision–recall curves with confusion matrices
+<img width="4234" height="3334" alt="figure2_validation_test_performance" src="https://github.com/user-attachments/assets/f8b6e283-f86e-41a2-9ba7-9c51bc831254" />
+
+
+> ROC and precision–recall curves with confusion matrices
 
 <!-- Figure 2 | figure2_validation_test_performance.png | Notebook cell 32 (zero-based) -->
 
@@ -371,7 +398,10 @@ We inspected each concordant positive missed by the full search. The bit score d
 
 The validation miss had no reported alignment. Changing a finite threshold on that result table cannot recover it. The other two proteins had reported alignments, so their calls depend on score calibration. Reviewing sequence coverage, missing residues and domain boundaries would help distinguish distant homologs from annotation problems.
 
-> **[Insert Figure 9 here]** · Test scores and the 18 disputed accessions
+<img width="5734" height="2584" alt="figure9_test_and_discordant_bitscores" src="https://github.com/user-attachments/assets/2c47d286-321e-4b86-ac9d-86f8b186507a" />
+
+
+> Test scores and the 18 disputed accessions
 
 <!-- Figure 9 | figure9_test_and_discordant_bitscores.png | Notebook cell 38 (zero-based) -->
 
@@ -406,7 +436,10 @@ Every searched accession mapped to a taxonomy record, with no organism-ID discre
 | Chordata | 87,350 | 223 | 25.53 | 259 |
 | Nematoda | 5,409 | 4 | 7.40 | 17 |
 
-> **[Insert Figure 4 here]** · Absolute counts and within-phylum rates
+<img width="4234" height="1534" alt="figure4_taxonomy_and_domain_architecture" src="https://github.com/user-attachments/assets/6ce72156-02ea-4df3-9da0-0172098b2ac9" />
+
+
+> Absolute counts and within-phylum rates
 
 <!-- Figure 4 | figure4_taxonomy_and_domain_architecture.png | Notebook cell 42 (zero-based) -->
 
@@ -502,7 +535,10 @@ The search commands export scores for downstream processing. Applying the frozen
 
 ### Figure S1
 
-> **[Insert Figure S1 here]** · Representative group sizes and the joint redundancy rule
+<img width="5358" height="1960" alt="supp_redundancy_assignments_coverage" src="https://github.com/user-attachments/assets/18e55a10-05f8-43f6-9569-cb049c22a3b0" />
+
+
+> Representative group sizes and the joint redundancy rule
 
 <!-- Figure S1 | supp_redundancy_assignments_coverage.png | Notebook cell 24 (zero-based) -->
 
@@ -512,7 +548,10 @@ The largest group, represented by 8PTI, contained 171 of the 324 fragments. Sixt
 
 ### Figure S2
 
-> **[Insert Figure S2 here]** · Number of accepted domains per positive protein
+<img width="2400" height="1200" alt="supp_domain_multiplicity" src="https://github.com/user-attachments/assets/4a12e32c-ee47-4341-b0da-85641f3c1c0c" />
+
+
+> Number of accepted domains per positive protein
 
 <!-- Figure S2 | supp_domain_multiplicity.png | Notebook cell 42 (zero-based) -->
 
@@ -527,7 +566,10 @@ Each bar counts proteins with a given number of accepted intervals. The table sh
 
 ### Figure S3
 
-> **[Insert Figure S3 here]** · How the five learned profiles differ
+<img width="4234" height="2734" alt="figure12_five_seed_hmm_statistics" src="https://github.com/user-attachments/assets/39ea1eeb-2768-4ade-9243-5312a0574fd7" />
+
+
+> How the five learned profiles differ
 
 <!-- Figure S3 | figure12_five_seed_hmm_statistics.png | Notebook cell 42 (zero-based) -->
 
@@ -545,7 +587,10 @@ The orange bars identify seed 200. All models used 31 sequences and produced 53 
 
 ### Figure S4
 
-> **[Insert Figure S4 here]** · Validation performance across the full threshold grid
+<img width="3934" height="2434" alt="supp_threshold_all_metrics" src="https://github.com/user-attachments/assets/ea40593b-04f8-421a-b9bc-05c19ad450b7" />
+
+
+> Validation performance across the full threshold grid
 
 <!-- Figure S4 | supp_threshold_all_metrics.png | Notebook cell 34 (zero-based) -->
 
@@ -555,7 +600,10 @@ The four panels track MCC, F1, false positives and false negatives as the E-valu
 
 ### Figure S5
 
-> **[Insert Figure S5 here]** · Domain boundaries in the two highest-copy proteins
+<img width="4534" height="1834" alt="supp_multidomain_architecture" src="https://github.com/user-attachments/assets/54f8930a-f174-497a-a0a8-b1f88b557526" />
+
+
+> Domain boundaries in the two highest-copy proteins
 
 <!-- Figure S5 | supp_multidomain_architecture.png | Notebook cell 42 (zero-based) -->
 
